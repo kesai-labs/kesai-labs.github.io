@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Storing Thousands of Hours of Driving Data</title>
+  <meta name="description" content="Draft: how 123D stores camera and lidar data with the KEDEC codecs.">
+  <link rel="icon" href="/assets/favicon.ico" type="image/x-icon">
+  <link rel="stylesheet" href="/assets/fonts/google/fonts.css">
+  <link rel="stylesheet" href="/site.css?v=blog-appendix-2">
+  <link rel="stylesheet" href="post.css?v=1">
+  <style>html{background:#0a0a0a}</style>
+  <script>document.documentElement.classList.add('blog-loading');</script>
+  <script src="/site.js" defer></script>
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main>
+    <article class="lp-section">
+      <div class="blog-post-top">
+        <a href="/blog/" class="blog-back">&larr; Back to Blog</a>
+        <div style="display:flex;flex-wrap:wrap;gap:1rem">
+          <a href="https://github.com/kesai-labs/py123d" class="blog-back" target="_blank" rel="noopener">Code</a>
+          <a href="https://kesai.eu/py123d/" class="blog-back" target="_blank" rel="noopener">Documentation</a>
+        </div>
+      </div>
+
+      <p class="section-eyebrow">Research &nbsp;&middot;&nbsp; <time datetime="2026-12-03">December 3, 2026</time></p>
+      <h1 class="section-title">Storing Thousands of Hours of Driving Data</h1>
+
+      <!-- DRAFT, not linked from the blog listing. Moved from the 123D post (2026-11-26).
+           To develop: motivation (raw data volume of the KE:SAI vehicle, about 5 TB per hour uncompressed),
+           AV1 cameras (NVENC and SVT-AV1, quality settings, no B-frames), the KEDEC lidar codec (spherical and grid
+           modes, error bounds), the benchmark table of docs/notes/kedec.rst, transcoding existing logs,
+           random access and the training cache. Source: docs/notes/kedec.rst of py123d v0.8. -->
+      <section class="blog-body">
+        <p>A log can reference the original sensor files or contain the sensor data itself, so that it can be copied as one unit. For large collections, the KEDEC codecs store each camera as AV1 video and each lidar scan with a position error of at most 2 cm up to 175 m. We use them for the recordings of our own <a href="/blog/2026-07-17-vehicle-premiere/">research vehicle</a> (<a href="#fig-storage">Figure 1</a>), and they convert existing logs of public datasets without access to the raw data. The cost of video is random access: one 4K image takes 45 ms to read in random order and 6 ms in sequence, which is why our <a href="/blog/2026-11-02-py123d-garage/">training framework</a> builds a cache for training.</p>
+        <figure class="p123-figure" id="fig-storage">
+          <svg class="p123-storage" viewBox="0 0 1200 420" width="100%" role="img" aria-label="Storage with the KEDEC codecs: one lidar scan of the KE:SAI top lidar in Arrow with LZ4 and in KEDEC, and the size of one camera image in AV1 for four sources" style="font-family: var(--font-sans), "Space Grotesk", system-ui, sans-serif; display: block">
+<text x="0.0" y="30.0" font-size="20" font-weight="600" fill="#edf2f7" text-anchor="start">One lidar scan (780,641 points)</text>
+<rect x="0" y="70" width="260" height="260" rx="6" fill="#8a8a8a" fill-opacity="0.25" stroke="#8a8a8a"/>
+<text x="130.0" y="192.0" font-size="17" font-weight="600" fill="#aab1b8" text-anchor="middle">Arrow + LZ4</text>
+<text x="130.0" y="218.0" font-size="16" font-weight="400" fill="#aab1b8" text-anchor="middle">100 %</text>
+<rect x="300" y="256.9" width="73.1" height="73.1" rx="4" fill="#ffbe27"/>
+<text x="387.1" y="287.5" font-size="17" font-weight="600" fill="#ffbe27" text-anchor="start">KEDEC</text>
+<text x="387.1" y="311.5" font-size="15" font-weight="400" fill="#edf2f7" text-anchor="start">7.9 % · 0.80 bytes per point</text>
+<text x="0.0" y="370.0" font-size="14" font-weight="400" fill="#6e737a" text-anchor="start">Position error at most 2 cm up to 175 m; all other point features without loss.</text>
+<text x="620.0" y="30.0" font-size="20" font-weight="600" fill="#edf2f7" text-anchor="start">One camera image, AV1 video</text>
+<line x1="760.0" y1="62.0" x2="760.0" y2="330.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="760.0" y="352.0" font-size="13" font-weight="400" fill="#6e737a" text-anchor="middle">0 KB</text>
+<line x1="852.5" y1="62.0" x2="852.5" y2="330.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="852.5" y="352.0" font-size="13" font-weight="400" fill="#6e737a" text-anchor="middle">10 KB</text>
+<line x1="945.0" y1="62.0" x2="945.0" y2="330.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="945.0" y="352.0" font-size="13" font-weight="400" fill="#6e737a" text-anchor="middle">20 KB</text>
+<line x1="1037.5" y1="62.0" x2="1037.5" y2="330.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="1037.5" y="352.0" font-size="13" font-weight="400" fill="#6e737a" text-anchor="middle">30 KB</text>
+<line x1="1130.0" y1="62.0" x2="1130.0" y2="330.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="1130.0" y="352.0" font-size="13" font-weight="400" fill="#6e737a" text-anchor="middle">40 KB</text>
+<text x="746.0" y="105.0" font-size="15" font-weight="600" fill="#edf2f7" text-anchor="end">KE:SAI, 3840 × 2160</text>
+<rect x="760" y="86" width="309.9" height="28" rx="4" fill="#ffbe27"/>
+<text x="1079.9" y="101.0" font-size="15" font-weight="600" fill="#edf2f7" text-anchor="start">33.5 KB</text>
+<text x="1079.9" y="119.0" font-size="13" font-weight="400" fill="#6e737a" text-anchor="start">46.9 dB</text>
+<text x="746.0" y="167.0" font-size="15" font-weight="400" fill="#aab1b8" text-anchor="end">OpenDV, 1920 × 1080</text>
+<rect x="760" y="148" width="249.8" height="28" rx="4" fill="#8a8a8a"/>
+<text x="1019.8" y="163.0" font-size="15" font-weight="600" fill="#edf2f7" text-anchor="start">27.0 KB</text>
+<text x="1019.8" y="181.0" font-size="13" font-weight="400" fill="#6e737a" text-anchor="start">36.0 dB</text>
+<text x="746.0" y="229.0" font-size="15" font-weight="400" fill="#aab1b8" text-anchor="end">nuPlan, 1920 × 1080</text>
+<rect x="760" y="210" width="210.9" height="28" rx="4" fill="#8a8a8a"/>
+<text x="980.9" y="225.0" font-size="15" font-weight="600" fill="#edf2f7" text-anchor="start">22.8 KB</text>
+<text x="980.9" y="243.0" font-size="13" font-weight="400" fill="#6e737a" text-anchor="start">39.0 dB</text>
+<text x="746.0" y="291.0" font-size="15" font-weight="400" fill="#aab1b8" text-anchor="end">PAI-AV, 1920 × 1080</text>
+<rect x="760" y="272" width="138.8" height="28" rx="4" fill="#8a8a8a"/>
+<text x="908.8" y="287.0" font-size="15" font-weight="600" fill="#edf2f7" text-anchor="start">15.0 KB</text>
+<text x="908.8" y="305.0" font-size="13" font-weight="400" fill="#6e737a" text-anchor="start">46.2 dB</text>
+<text x="620.0" y="390.0" font-size="14" font-weight="400" fill="#6e737a" text-anchor="start">Per image at constant quality 38 (NVENC); PSNR of the luma.</text>
+</svg>
+          <figcaption><strong>Figure 1.</strong> KEDEC on our vehicle. Left: one scan of the 360° top lidar, as areas proportional to the size. Right: bytes per camera image in AV1, for our 4K cameras and three public datasets. A night image of our vehicle takes 405 KB.</figcaption>
+        </figure>
+      </section>
+    </article>
+  </main>
+
+  <footer id="site-footer"></footer>
+</body>
+</html>

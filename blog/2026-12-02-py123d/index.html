@@ -1,0 +1,875 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>One Format for Autonomous Driving Data: Introducing 123D</title>
+  <meta name="description" content="123D converts 14 real-world driving datasets and two simulated ones into one format with one API. Across 3D detection, reinforcement learning and end-to-end driving, models trained on dataset mixtures generalize best at an equal training budget.">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="KE:SAI">
+  <meta property="og:url" content="https://kesai.eu/blog/2026-12-02-py123d/">
+  <meta property="og:title" content="One Format for Autonomous Driving Data: Introducing 123D">
+  <meta property="og:description" content="123D converts 14 real-world driving datasets and two simulated ones into one format with one API. Across 3D detection, reinforcement learning and end-to-end driving, models trained on dataset mixtures generalize best at an equal training budget.">
+  <meta property="og:image" content="https://kesai.eu/blog/2026-12-02-py123d/thumbnail.jpg">
+  <meta property="article:published_time" content="2026-12-02">
+  <meta property="article:section" content="Research">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="One Format for Autonomous Driving Data: Introducing 123D">
+  <meta name="twitter:description" content="123D converts 14 real-world driving datasets and two simulated ones into one format with one API. Across 3D detection, reinforcement learning and end-to-end driving, models trained on dataset mixtures generalize best at an equal training budget.">
+  <meta name="twitter:image" content="https://kesai.eu/blog/2026-12-02-py123d/thumbnail.jpg">
+  <meta name="author" content="Daniel Dauner" />
+  <meta property="article:author" content="https://danieldauner.github.io/" />
+  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "BlogPosting", "headline": "One Format for Autonomous Driving Data: Introducing 123D", "datePublished": "2026-12-02", "url": "https://kesai.eu/blog/2026-12-02-py123d/", "author": [{"@type": "Person", "name": "Daniel Dauner", "url": "https://danieldauner.github.io/"}], "publisher": {"@type": "Organization", "name": "KE:SAI", "url": "https://kesai.eu/"}}</script>
+  <link rel="icon" href="/assets/favicon.ico" type="image/x-icon">
+  <link rel="stylesheet" href="/assets/fonts/google/fonts.css">
+  <link rel="stylesheet" href="/site.css?v=blog-appendix-2">
+  <link rel="stylesheet" href="post.css?v=14">
+  <style>html{background:#0a0a0a}</style>
+  <script>document.documentElement.classList.add('blog-loading');</script>
+  <script src="/site.js" defer></script>
+  <script src="post.js?v=9" defer></script>
+  <script src="rig.js?v=14" defer></script>
+  <script src="map.js?v=9" defer></script>
+  <script src="intro.js?v=1" defer></script>
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main>
+    <article class="lp-section">
+      <div class="blog-post-top">
+        <a href="/blog/" class="blog-back">&larr; Back to Blog</a>
+        <div style="display:flex;flex-wrap:wrap;gap:1rem">
+          <a href="https://github.com/kesai-labs/py123d" class="blog-back" target="_blank" rel="noopener">Code</a>
+          <a href="https://arxiv.org/abs/2605.08084" class="blog-back" target="_blank" rel="noopener">Paper</a>
+          <a href="https://kesai.eu/py123d/" class="blog-back" target="_blank" rel="noopener">Documentation</a>
+        </div>
+      </div>
+
+      <p class="section-eyebrow">Research &nbsp;&middot;&nbsp; <time datetime="2026-12-02">December 2, 2026</time> &nbsp;&middot;&nbsp; By <a href="https://danieldauner.github.io/" target="_blank" rel="author noopener">Daniel Dauner</a></p>
+      <h1 class="section-title">One Format for Autonomous Driving Data: Introducing 123D</h1>
+
+      <div class="blog-body">
+        <p>Public datasets have advanced autonomous driving research from perception to behavior prediction and end-to-end driving. However, this growing collection of recordings is rarely studied as a whole. In contrast to language and vision models, most driving models are trained and evaluated on the splits of a single dataset. Each dataset carries biases: a particular sensor configuration, vehicle type, geographic coverage and time period. The same biases surface at deployment, where sensor setups and operating regions change over time. Learning driving models that generalize across these biases is a central open problem<sup><a href="#ref-yoo" id="cite-yoo">[1]</a></sup>.</p>
+        <p>In robotics, the LeRobot<sup><a href="#ref-lerobot" id="cite-lerobot">[2]</a></sup> framework provides a common format for training policies. Data pooled in this way has already led to generalist policies<sup><a href="#ref-pi05" id="cite-pi05">[3]</a></sup> that transfer across embodiments and environments. In driving, comparable efforts have so far been limited to sub-areas like perception, planning or simulation. Unifying all modalities remains challenging: the datasets differ in their sensor rigs and recording rates, in how they store specialized data such as HD maps, and in their devkits and conventions.</p>
+        <figure class="p123-intro" id="fig-intro" data-logo="10.6" data-type="11.6">
+          <div class="p123-intro-stage">
+            <video muted playsinline preload="metadata" src="intro.mp4?v=1" aria-label="Camera clips of ten driving datasets pile up, sort into a wall and turn into lidar views, 3D boxes and HD maps"></video>
+            <div class="p123-intro-tag" data-show-from="6.2" data-show-to="10.2"><span data-from="0" data-to="6.75">camera</span><span data-from="6.75" data-to="7.85">lidar</span><span data-from="7.85" data-to="8.95">3D boxes</span><span data-from="8.95" data-to="10.05">HD map</span></div>
+            <div class="p123-intro-card">
+              <img src="img/123D_logo_white.svg" alt="123D">
+              <code class="p123-intro-cmd" data-text="pip install py123d"><span class="prompt">$</span><span class="typed"></span><span class="caret"></span></code>
+            </div>
+            <button type="button" class="p123-intro-replay">Replay</button>
+          </div>
+        </figure>
+        <p>We address these challenges with <a href="https://github.com/kesai-labs/py123d" target="_blank" rel="noopener">123D</a><sup><a href="#ref-123d" id="cite-123d">[4]</a></sup>, an open-source library (Apache 2.0) that unifies driving datasets. In this post, we present:</p>
+        <ul class="p123-list">
+          <li><strong>One format, one API:</strong> 123D converts 14 real-world datasets and synthetic datasets into one format. We unify cameras, lidars, 3D boxes and HD maps, among other modalities. Users can customize synchronization and compression codecs, and add new datasets by writing a parser.</li>
+          <li><strong>Tools:</strong> We build training pipelines for 3D detection, reinforcement learning and end-to-end driving that train on any mixture of datasets. 123D also provides a CARLA pipeline for synthetic data and an interactive 3D viewer.</li>
+          <li><strong>A cross-dataset study:</strong> In all three tasks, models trained on dataset mixtures generalize best at the same training budget, while datasets held out from training remain difficult.</li>
+        </ul>
+      </div>
+
+      <section class="blog-body" aria-labelledby="format-title">
+        <h2 id="format-title">One format for heterogeneous recordings</h2>
+        <p>Research vehicles for autonomous driving carry the same kinds of sensors, mainly cameras and lidars. Their recordings are annotated in comparable ways and serve shared tasks such as 3D detection and planning. The datasets still differ in the sensor layout, in the modalities they provide and in how the sensors are synchronized. This section describes how 123D stores such data.</p>
+        <p><strong>Multi-modality.</strong> <a href="#fig-rates">Figure 1</a> shows how the datasets record their modality streams within 600 ms. Most vehicles have a roof lidar that rotates clockwise, at 9.6 Hz in KITTI-360 and at up to 20 Hz in nuScenes and nuPlan. This rotation often sets the sample steps of the recordings. Datasets like AV2-Sensor, nuScenes, or WOD-Perception also trigger the cameras when lidars sweep through the cameras' fields of view to align images and point clouds. Besides the trigger times, the datasets differ in the length of their recordings (e.g., from 8 seconds in PandaSet to 15 minutes on average in KITTI-360), in the modalities they provide, in where the sensors are mounted and in the projection models of the cameras. Our format captures these differences to support applications that require precise sensor alignment.</p>
+
+        <figure class="p123-figure p123-rig" id="fig-rates">
+          <div class="p123-tabs" role="tablist" aria-label="Dataset"></div>
+          <div class="p123-rig-main"></div>
+          <div class="p123-rig-bar"></div>
+          <script type="application/json" class="p123-rig-notes">{
+            "av2": "Two top lidars spin at 10 Hz, 180° apart. A camera is triggered whenever one lidar sweeps through its field of view, hence at 20 Hz.",
+            "carla": "The CARLA simulator runs at a fixed rate. By default, we collect all modalities at 10 Hz.",
+            "kitscenes": "All nine cameras are triggered together at 10 Hz. Some lidar and radar sensors are slightly offset in the timing plot.",
+            "kitti360": "KITTI-360 uses a mechanical trigger for all cameras when the lidar points forwards.",
+            "nuplan": "The top lidar spins at 20 Hz and triggers the cameras one after another on every second rotation, so they record at 10 Hz.",
+            "nureasoning": "As in nuPlan, the top lidar triggers the cameras one after another. The dataset keeps every other lidar rotation, at 10 Hz.",
+            "nuscenes": "The top lidar spins at 20 Hz and triggers each camera as it sweeps through its field of view. The cameras record at ~12 Hz.",
+            "paiav": "The cameras record at a fixed 30 Hz, three images per rotation of the 10 Hz top lidar. The lidar does not trigger them.",
+            "pandaset": "The rotating top lidar (10 Hz) triggers each camera as it sweeps through its field of view. The front lidar (<span style='color:#7fdcb4'>green</span>) is a solid-state lidar that does not rotate.",
+            "wod": "The top lidar spins at 10 Hz and triggers each camera as it sweeps through its field of view."
+          }</script>
+          <figcaption><strong>Figure 1.</strong> Timestamps of every modality (left) and the sensors seen from above (right) over 600 ms of one log per dataset. We show the approximate rotating lidar motion as a line to visualize the triggering sequences.</figcaption>
+        </figure>
+
+        <p><strong>HD maps.</strong> We convert the vector maps of the datasets into one unified schema. Such maps are used by planners, for example for reinforcement learning in <a href="https://github.com/OpenGigaflow/py123d_flow" target="_blank" rel="noopener">OpenGigaflow</a><sup><a href="#ref-opengigaflow" id="cite-opengigaflow">[5]</a></sup>, and to evaluate end-to-end driving models for on-road and route compliance, as in <a href="/blog/2026-11-02-py123d-garage/">py123d_garage</a>. Our schema describes lanes by their centerlines, boundaries and speed limits, and links them to their predecessors, successors and neighbors to form a lane graph. Lane groups, intersections, crosswalks, walkways, car parks and stop zones are polygons with attributes specific to each type. Road lines and road edges are polylines. All elements are stored in 2D or 3D, depending on the source dataset. Where applicable, we infer missing geometry from other map elements, for example road edges from road polygons. <a href="#fig-map">Figure 2</a> shows one area from the maps of nine datasets; hover over an element to inspect it.</p>
+
+        <figure class="p123-figure p123-map" id="fig-map">
+          <div class="p123-tabs" role="tablist" aria-label="Dataset"></div>
+          <div class="p123-map-main">
+            <div class="p123-map-view"></div>
+            <div class="p123-map-side"></div>
+          </div>
+          <figcaption><strong>Figure 2.</strong> One area from the converted map of nine datasets. Hover over the map to see the objects under the cursor. For a lane, we highlight the <span style="color:#5fa8e8">predecessor</span> and <span style="color:#4cc38a">successor</span> lanes. Hover over a layer to find all of its objects.</figcaption>
+        </figure>
+
+        <p><strong>Format.</strong> To handle recordings of different lengths and rates, we represent every continuous recording as a <em>log</em>: a directory of Apache Arrow<sup><a href="#ref-arrow" id="cite-arrow">[6]</a></sup> files with one table of timestamped events per modality (<a href="#fig-architecture">Figure 3</a>). Arrow files support memory mapping, which allows reading long sequences of a modality without loading the entire recording into memory. A separate <em>sync table</em> enables lookups across modalities by storing the matching row of every modality for each frame. The sync table is configurable: it can preserve the original keyframes of the source dataset, synchronize to a reference modality such as the lidar sweeps, or subsample the modalities to a target rate. Since the modalities remain independent tables in storage, the API can also bypass the sync table and retrieve data at arbitrary timestamps. Besides cameras, lidars, 3D boxes and maps, 123D supports radar, semantic and instance segmentation for cameras and lidars, user-defined datatypes, and pinhole, fisheye and f-theta camera models.</p>
+
+        <figure class="p123-figure" id="fig-architecture">
+          <svg class="p123-arch" viewBox="0 0 1200 410" width="100%" role="img" aria-label="Architecture of 123D: dataset parsers or the CARLA collection pass data through a shared writer into Arrow files, one per modality, which the Scene API and the Map API serve to dataloaders, the viewer and simulators" style="font-family: var(--font-sans), "Space Grotesk", system-ui, sans-serif; display: block">
+<rect x="0" y="20" width="196" height="92" rx="12" fill="#181818" stroke="#3a3a3a" stroke-width="1"/>
+<text x="98.0" y="60.0" font-size="19" font-weight="600" fill="#edf2f7" text-anchor="middle">Dataset parsers</text>
+<text x="98.0" y="86.0" font-size="19" font-weight="600" fill="#edf2f7" text-anchor="middle">CARLA collection</text>
+<rect x="251" y="20" width="196" height="92" rx="12" fill="#181818" stroke="#3a3a3a" stroke-width="1"/>
+<text x="349.0" y="60.0" font-size="19" font-weight="600" fill="#edf2f7" text-anchor="middle">Log writer</text>
+<text x="349.0" y="86.0" font-size="19" font-weight="600" fill="#edf2f7" text-anchor="middle">Map writer</text>
+<path d="M204 66.0 H241 m-9 -7 l9 7 l-9 7" fill="none" stroke="#6e737a" stroke-width="2"/>
+<rect x="502" y="20" width="196" height="92" rx="12" fill="#2a2410" stroke="#ffbe27" stroke-width="2"/>
+<text x="600.0" y="60.0" font-size="19" font-weight="600" fill="#ffbe27" text-anchor="middle">Arrow logs</text>
+<text x="600.0" y="86.0" font-size="19" font-weight="600" fill="#ffbe27" text-anchor="middle">and maps</text>
+<path d="M455 66.0 H492 m-9 -7 l9 7 l-9 7" fill="none" stroke="#6e737a" stroke-width="2"/>
+<rect x="753" y="20" width="196" height="92" rx="12" fill="#181818" stroke="#3a3a3a" stroke-width="1"/>
+<text x="851.0" y="60.0" font-size="19" font-weight="600" fill="#edf2f7" text-anchor="middle">Scene API</text>
+<text x="851.0" y="86.0" font-size="19" font-weight="600" fill="#edf2f7" text-anchor="middle">Map API</text>
+<path d="M706 66.0 H743 m-9 -7 l9 7 l-9 7" fill="none" stroke="#6e737a" stroke-width="2"/>
+<rect x="1004" y="20" width="196" height="92" rx="12" fill="#181818" stroke="#3a3a3a" stroke-width="1"/>
+<text x="1102.0" y="60.0" font-size="19" font-weight="600" fill="#edf2f7" text-anchor="middle">Dataloaders, viewer,</text>
+<text x="1102.0" y="86.0" font-size="19" font-weight="600" fill="#edf2f7" text-anchor="middle">simulators</text>
+<path d="M957 66.0 H994 m-9 -7 l9 7 l-9 7" fill="none" stroke="#6e737a" stroke-width="2"/>
+<path d="M600.0 112 V156 M92.5 156 H1107.5" fill="none" stroke="#ffbe27" stroke-opacity="0.5" stroke-width="1.5" stroke-dasharray="5 5"/>
+<text x="600.0" y="146.0" font-size="16" font-weight="400" fill="#aab1b8" text-anchor="middle">one log: one Arrow file per modality, each with its own timestamps</text>
+<line x1="92.5" y1="156.0" x2="92.5" y2="190.0" stroke="#ffbe27" stroke-width="1.5" stroke-opacity="0.5" stroke-dasharray="5 5"/>
+<rect x="1.0" y="190" width="183" height="150" rx="10" fill="#181818" stroke="#e8645f" stroke-opacity="0.6"/>
+<rect x="1.0" y="190" width="183" height="38" rx="10" fill="#e8645f" fill-opacity="0.22"/>
+<text x="10.0" y="215.0" font-size="12.5" font-weight="600" fill="#e8645f" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">ego_state_se3.arrow</text>
+<text x="11.0" y="256.0" font-size="13" font-weight="400" fill="#aab1b8" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">timestamp_us: int64</text>
+<text x="11.0" y="282.0" font-size="13" font-weight="400" fill="#aab1b8" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">pose_se3: float64[]</text>
+<text x="11.0" y="308.0" font-size="13" font-weight="400" fill="#aab1b8" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">dyn_state: float64[]</text>
+<line x1="304.5" y1="156.0" x2="304.5" y2="190.0" stroke="#ffbe27" stroke-width="1.5" stroke-opacity="0.5" stroke-dasharray="5 5"/>
+<rect x="198.0" y="190" width="213" height="150" rx="10" fill="#181818" stroke="#5fa8e8" stroke-opacity="0.6"/>
+<rect x="198.0" y="190" width="213" height="38" rx="10" fill="#5fa8e8" fill-opacity="0.22"/>
+<text x="207.0" y="215.0" font-size="12.5" font-weight="600" fill="#5fa8e8" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">box_detections_se3.arrow</text>
+<text x="208.0" y="256.0" font-size="13" font-weight="400" fill="#aab1b8" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">timestamp_us: int64</text>
+<text x="208.0" y="282.0" font-size="13" font-weight="400" fill="#aab1b8" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">box_se3: float64[]</text>
+<text x="208.0" y="308.0" font-size="13" font-weight="400" fill="#aab1b8" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">label: uint16[]</text>
+<line x1="516.5" y1="156.0" x2="516.5" y2="190.0" stroke="#ffbe27" stroke-width="1.5" stroke-opacity="0.5" stroke-dasharray="5 5"/>
+<rect x="425.0" y="190" width="183" height="150" rx="10" fill="#181818" stroke="#f0a050" stroke-opacity="0.6"/>
+<rect x="425.0" y="190" width="183" height="38" rx="10" fill="#f0a050" fill-opacity="0.22"/>
+<text x="434.0" y="215.0" font-size="12.5" font-weight="600" fill="#f0a050" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">camera.{id}.arrow</text>
+<text x="435.0" y="256.0" font-size="13" font-weight="400" fill="#aab1b8" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">timestamp_us: int64</text>
+<text x="435.0" y="282.0" font-size="13" font-weight="400" fill="#aab1b8" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">pose_se3: float64[]</text>
+<text x="435.0" y="308.0" font-size="13" font-weight="400" fill="#aab1b8" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">data: str | binary</text>
+<line x1="713.5" y1="156.0" x2="713.5" y2="190.0" stroke="#ffbe27" stroke-width="1.5" stroke-opacity="0.5" stroke-dasharray="5 5"/>
+<rect x="622.0" y="190" width="183" height="150" rx="10" fill="#181818" stroke="#e8d35f" stroke-opacity="0.6"/>
+<rect x="622.0" y="190" width="183" height="38" rx="10" fill="#e8d35f" fill-opacity="0.22"/>
+<text x="631.0" y="215.0" font-size="12.5" font-weight="600" fill="#e8d35f" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">lidar.{id}.arrow</text>
+<text x="632.0" y="256.0" font-size="13" font-weight="400" fill="#aab1b8" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">timestamp_us: int64</text>
+<text x="632.0" y="282.0" font-size="13" font-weight="400" fill="#aab1b8" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">end_us: int64</text>
+<text x="632.0" y="308.0" font-size="13" font-weight="400" fill="#aab1b8" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">data: str | binary</text>
+<line x1="910.5" y1="156.0" x2="910.5" y2="190.0" stroke="#ffbe27" stroke-width="1.5" stroke-opacity="0.5" stroke-dasharray="5 5"/>
+<rect x="819.0" y="190" width="183" height="150" rx="10" fill="#181818" stroke="#9aa3ad" stroke-opacity="0.6"/>
+<rect x="819.0" y="190" width="183" height="38" rx="10" fill="#9aa3ad" fill-opacity="0.22"/>
+<text x="828.0" y="215.0" font-size="12.5" font-weight="600" fill="#9aa3ad" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">sync.arrow</text>
+<text x="829.0" y="256.0" font-size="13" font-weight="400" fill="#aab1b8" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">timestamp_us: int64</text>
+<text x="829.0" y="282.0" font-size="13" font-weight="400" fill="#aab1b8" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">one row index</text>
+<text x="829.0" y="308.0" font-size="13" font-weight="400" fill="#aab1b8" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">per modality</text>
+<line x1="1107.5" y1="156.0" x2="1107.5" y2="190.0" stroke="#ffbe27" stroke-width="1.5" stroke-opacity="0.5" stroke-dasharray="5 5"/>
+<rect x="1016.0" y="190" width="183" height="150" rx="10" fill="#181818" stroke="#4cc38a" stroke-opacity="0.6"/>
+<rect x="1016.0" y="190" width="183" height="38" rx="10" fill="#4cc38a" fill-opacity="0.22"/>
+<text x="1025.0" y="215.0" font-size="12.5" font-weight="600" fill="#4cc38a" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">map.arrow</text>
+<text x="1026.0" y="256.0" font-size="13" font-weight="400" fill="#aab1b8" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">object_id: int64</text>
+<text x="1026.0" y="282.0" font-size="13" font-weight="400" fill="#aab1b8" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">layer: uint8</text>
+<text x="1026.0" y="308.0" font-size="13" font-weight="400" fill="#aab1b8" text-anchor="start" font-family="ui-monospace, Menlo, Consolas, monospace">wkb: binary</text>
+<text x="600.0" y="380.0" font-size="16" font-weight="400" fill="#6e737a" text-anchor="middle">Each file is memory-mapped: a scene reads only the rows it needs, from any modality, at any timestamp.</text>
+</svg>
+          <figcaption><strong>Figure 3.</strong> Parsers and the CARLA collection pipeline write through a shared writer into Arrow files, one per modality, plus a sync table and the HD map. The Scene API and the Map API serve them to dataloaders, the viewer and simulators.</figcaption>
+        </figure>
+
+        <p>Four other aspects of the format matter in practice:</p>
+        <ul class="p123-list">
+          <li><strong>Compression.</strong> A log either references the sensor files of the source dataset, which avoids a second copy, or stores the sensor data itself with a codec the user chooses, such as JPEG or MP4 for images and LAZ or Draco for point clouds. Our own codecs for large collections, KEDEC, are the topic of an upcoming post.</li>
+          <li><strong>Distributed storage.</strong> A log that stores its own sensor data consists of a few large files (12 instead of 3,000+ for a 20 s nuScenes scene), which avoids the small-file problem and file-count quotas of distributed file systems.</li>
+          <li><strong>Labels and conventions.</strong> 123D keeps the original labels in every log and maps them to 11 common categories at access time, so users can adapt the mapping without converting a dataset again. Coordinates follow ISO 8855<sup><a href="#ref-iso8855" id="cite-iso8855">[7]</a></sup> for the vehicle and the boxes and the OpenCV convention for cameras.</li>
+          <li><strong>Adding datasets.</strong> All dataset-specific code lives in one <em>parser</em> per dataset, installed as an optional extra such as <code>py123d[nuscenes]</code>. A new dataset only needs such a parser, as <a href="https://kesai.eu/py123d/notes/adding_datasets/" target="_blank" rel="noopener">the documentation</a> describes; the writers, the API and the viewer then work with it unchanged.</li>
+        </ul>
+
+        <p>The <em>Scene API</em> and the <em>Map API</em> serve this data with the same functions for every dataset. The following example loads scenes from three datasets at a shared rate and reads the ego state, a lidar sweep, the camera image nearest to it and the lanes around the vehicle:</p>
+<pre><code><span class="c-k">from</span> py123d.api <span class="c-k">import</span> SceneFilter, get_filtered_scenes
+
+scenes = get_filtered_scenes(SceneFilter(
+    split_names=[<span class="c-s">"av2-sensor_train"</span>, <span class="c-s">"nuscenes_train"</span>, <span class="c-s">"wod-perception_train"</span>],
+    target_iteration_duration_s=<span class="c-n">0.5</span>,  <span class="c-c"># shared rate of 2 Hz</span>
+    history_duration_s=<span class="c-n">1.0</span>, future_duration_s=<span class="c-n">4.0</span>))
+<span data-inspect="scene" tabindex="0">scene</span> = scenes[<span class="c-n">0</span>]
+<span data-inspect="ego" tabindex="0">ego</span> = scene.get_ego_state_se3_at_iteration(<span class="c-n">0</span>)
+<span data-inspect="lidar" tabindex="0">lidar</span> = scene.get_lidar_at_iteration(<span class="c-n">0</span>, lidar_id=<span class="c-s">"lidar_top"</span>)
+<span data-inspect="camera" tabindex="0">camera</span> = scene.get_camera_at_timestamp(lidar.timestamp_start, camera_id=<span class="c-s">"pcam_f0"</span>, criteria=<span class="c-s">"nearest"</span>)
+<span data-inspect="lanes" tabindex="0">lanes</span> = scene.get_map_api().get_map_objects_in_radius(ego.center_3d, radius=<span class="c-n">50.0</span>, layers=[<span class="c-s">"lane"</span>])</code></pre>
+        <div class="p123-inspect" hidden>
+          <div data-var="scene"><strong>ArrowSceneAPI</strong><span>The first scene of the AV2-Sensor log 00a6ffc1: 1 s of history and 4 s of future at 2 Hz.</span></div>
+          <div data-var="ego"><strong>EgoStateSE3</strong><span>Pose, velocity and acceleration of the vehicle, which drives at 7.9 m/s here.</span></div>
+          <div data-var="lidar"><strong>Lidar</strong><img src="img/code_lidar.webp" alt="The lidar sweep seen from above" width="150" height="150" loading="lazy"><span>52,402 points of one 100 ms sweep, each with intensity, channel and timestamp.</span></div>
+          <div data-var="camera"><strong>Camera</strong><img src="img/code_camera.webp" alt="The image of the front camera" width="114" height="150" loading="lazy"><span>ring_front_center, 1550 × 2048 px, recorded 9.5 ms before the sweep starts.</span></div>
+          <div data-var="lanes"><strong>MapLayer.LANE: list of Lane</strong><img src="img/code_lanes.webp" alt="The lanes around the vehicle" width="150" height="150" loading="lazy"><span>71 lanes within 50 m of the vehicle.</span></div>
+        </div>
+
+      </section>
+
+      <section class="blog-body" aria-labelledby="study-title">
+        <h2 id="study-title">Transfer across datasets</h2>
+        <p>We use 123D to test how models for three tasks generalize: 3D object detection, reinforcement learning for planning in OpenGigaflow<sup><a href="#ref-opengigaflow">[5]</a></sup> (results in <a href="#tab-rl">Appendix B</a>) and end-to-end driving. We train each model on one dataset or on a mixture of datasets at a <strong>fixed budget</strong> of samples, evaluate it on the held-out splits of all datasets and hold out some datasets from training entirely.</p>
+
+        <h3 id="study-detection">3D object detection</h3>
+        <p>We train two camera-based detectors, PETR<sup><a href="#ref-petr" id="cite-petr">[8]</a></sup> and BEVFormer-S<sup><a href="#ref-bevformer" id="cite-bevformer">[9]</a></sup>, on 30k frames of one of five datasets, or of all five together (Mixture). Single-dataset models reach 0.41 to 0.67 NDS (the nuScenes detection score without velocity and attribute errors) on their own dataset but 0.10 to 0.46 on the others (<a href="#fig-radar-det">Figure 4</a>). CARLA uses the camera placement of nuScenes, but models trained on CARLA do not transfer better to nuScenes (0.24 NDS for PETR), about the same as the model trained on nuPlan-mini. This suggests that, for object detection, transfer from simulation to real data is no easier than transfer between two real sensor rigs, even when the simulator uses the same camera placement. For a fair comparison, Mixture trains on the same total number of frames as each single-dataset model, 6k from each dataset. It still comes close to or exceeds the single-dataset models on most of the five datasets. The three datasets held out from training (PandaSet, KITTI-360 and PAI-AV-NCore) remain the hardest, but the mixture improves on them as well (<a href="#fig-det-example">Figure 5</a>).</p>
+        <figure class="p123-figure" id="fig-radar-det">
+          <div class="p123-fig-title">3D Object Detection</div>
+          <div class="p123-controls" data-toggles="p123-radar-det"><span class="p123-label">Training set</span></div>
+          <svg class="p123-radar-det" viewBox="0 0 1200 600" width="100%" role="img" aria-label="NDS of PETR and BEVFormer-S per evaluation dataset for each training set" style="font-family: var(--font-sans), "Space Grotesk", system-ui, sans-serif; display: block">
+<text x="300.0" y="34.0" font-size="22" font-weight="600" fill="#edf2f7" text-anchor="middle">PETR</text>
+<polygon points="300.0,265.7 338.4,281.6 354.3,320.0 338.4,358.4 300.0,374.3 261.6,358.4 245.7,320.0 261.6,281.6" fill="none" stroke="#2e2e2e"/>
+<text x="306.0" y="279.7" font-size="13" font-weight="400" fill="#6e737a" text-anchor="start">0.20</text>
+<polygon points="300.0,211.4 376.8,243.2 408.6,320.0 376.8,396.8 300.0,428.6 223.2,396.8 191.4,320.0 223.2,243.2" fill="none" stroke="#2e2e2e"/>
+<text x="306.0" y="225.4" font-size="13" font-weight="400" fill="#6e737a" text-anchor="start">0.40</text>
+<polygon points="300.0,157.1 415.2,204.8 462.9,320.0 415.2,435.2 300.0,482.9 184.8,435.2 137.1,320.0 184.8,204.8" fill="none" stroke="#2e2e2e"/>
+<text x="306.0" y="171.1" font-size="13" font-weight="400" fill="#6e737a" text-anchor="start">0.60</text>
+<line x1="300.0" y1="320.0" x2="300.0" y2="130.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="300.0" y="104.6" font-size="15" font-weight="600" fill="#edf2f7" text-anchor="middle">nuScenes</text>
+<line x1="300.0" y1="320.0" x2="434.4" y2="185.6" stroke="#2e2e2e" stroke-width="1"/>
+<text x="455.8" y="169.2" font-size="15" font-weight="600" fill="#edf2f7" text-anchor="start">AV2-Sensor</text>
+<line x1="300.0" y1="320.0" x2="490.0" y2="320.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="520.4" y="325.0" font-size="15" font-weight="600" fill="#edf2f7" text-anchor="start">WOD-Perc.</text>
+<line x1="300.0" y1="320.0" x2="434.4" y2="454.4" stroke="#2e2e2e" stroke-width="1"/>
+<text x="455.8" y="480.8" font-size="15" font-weight="600" fill="#edf2f7" text-anchor="start">nuPlan-mini</text>
+<line x1="300.0" y1="320.0" x2="300.0" y2="510.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="300.0" y="545.4" font-size="15" font-weight="600" fill="#edf2f7" text-anchor="middle">CARLA</text>
+<line x1="300.0" y1="320.0" x2="165.6" y2="454.4" stroke="#2e2e2e" stroke-width="1"/>
+<text x="144.2" y="480.8" font-size="15" font-weight="400" fill="#aab1b8" text-anchor="end" font-style="italic">PandaSet</text>
+<line x1="300.0" y1="320.0" x2="110.0" y2="320.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="79.6" y="325.0" font-size="15" font-weight="400" fill="#aab1b8" text-anchor="end" font-style="italic">KITTI-360</text>
+<line x1="300.0" y1="320.0" x2="165.6" y2="185.6" stroke="#2e2e2e" stroke-width="1"/>
+<text x="144.2" y="169.2" font-size="15" font-weight="400" fill="#aab1b8" text-anchor="end" font-style="italic">PAI-AV-NCore</text>
+<g class="p123-series" data-name="nuScenes">
+<polygon points="300.0,164.2 372.0,248.0 364.3,320.0 383.9,403.9 300.0,410.9 258.4,361.6 248.2,320.0 267.4,287.4" fill="#5fa8e8" fill-opacity="0.05" stroke="#5fa8e8" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="300.0" cy="164.2" r="4" fill="#5fa8e8"><title>nuScenes on nuScenes: 0.57</title></circle>
+<circle cx="372.0" cy="248.0" r="4" fill="#5fa8e8"><title>nuScenes on AV2-Sensor: 0.38</title></circle>
+<circle cx="364.3" cy="320.0" r="4" fill="#5fa8e8"><title>nuScenes on WOD-Perc.: 0.24</title></circle>
+<circle cx="383.9" cy="403.9" r="4" fill="#5fa8e8"><title>nuScenes on nuPlan-mini: 0.44</title></circle>
+<circle cx="300.0" cy="410.9" r="4" fill="#5fa8e8"><title>nuScenes on CARLA: 0.34</title></circle>
+<circle cx="258.4" cy="361.6" r="4" fill="#5fa8e8"><title>nuScenes on PandaSet: 0.22</title></circle>
+<circle cx="248.2" cy="320.0" r="4" fill="#5fa8e8"><title>nuScenes on KITTI-360: 0.19</title></circle>
+<circle cx="267.4" cy="287.4" r="4" fill="#5fa8e8"><title>nuScenes on PAI-AV-NCore: 0.17</title></circle>
+</g>
+<g class="p123-series is-off" data-name="AV2-Sensor">
+<polygon points="300.0,279.6 418.8,201.2 380.9,320.0 366.6,386.6 300.0,360.4 263.5,356.5 248.4,320.0 258.4,278.4" fill="#f0a050" fill-opacity="0.05" stroke="#f0a050" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="300.0" cy="279.6" r="4" fill="#f0a050"><title>AV2-Sensor on nuScenes: 0.15</title></circle>
+<circle cx="418.8" cy="201.2" r="4" fill="#f0a050"><title>AV2-Sensor on AV2-Sensor: 0.62</title></circle>
+<circle cx="380.9" cy="320.0" r="4" fill="#f0a050"><title>AV2-Sensor on WOD-Perc.: 0.30</title></circle>
+<circle cx="366.6" cy="386.6" r="4" fill="#f0a050"><title>AV2-Sensor on nuPlan-mini: 0.35</title></circle>
+<circle cx="300.0" cy="360.4" r="4" fill="#f0a050"><title>AV2-Sensor on CARLA: 0.15</title></circle>
+<circle cx="263.5" cy="356.5" r="4" fill="#f0a050"><title>AV2-Sensor on PandaSet: 0.19</title></circle>
+<circle cx="248.4" cy="320.0" r="4" fill="#f0a050"><title>AV2-Sensor on KITTI-360: 0.19</title></circle>
+<circle cx="258.4" cy="278.4" r="4" fill="#f0a050"><title>AV2-Sensor on PAI-AV-NCore: 0.22</title></circle>
+</g>
+<g class="p123-series" data-name="WOD-Perc.">
+<polygon points="300.0,293.1 339.0,281.0 411.0,320.0 336.9,356.9 300.0,358.0 273.3,346.7 270.1,320.0 278.7,298.7" fill="#4cc38a" fill-opacity="0.05" stroke="#4cc38a" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="300.0" cy="293.1" r="4" fill="#4cc38a"><title>WOD-Perc. on nuScenes: 0.10</title></circle>
+<circle cx="339.0" cy="281.0" r="4" fill="#4cc38a"><title>WOD-Perc. on AV2-Sensor: 0.20</title></circle>
+<circle cx="411.0" cy="320.0" r="4" fill="#4cc38a"><title>WOD-Perc. on WOD-Perc.: 0.41</title></circle>
+<circle cx="336.9" cy="356.9" r="4" fill="#4cc38a"><title>WOD-Perc. on nuPlan-mini: 0.19</title></circle>
+<circle cx="300.0" cy="358.0" r="4" fill="#4cc38a"><title>WOD-Perc. on CARLA: 0.14</title></circle>
+<circle cx="273.3" cy="346.7" r="4" fill="#4cc38a"><title>WOD-Perc. on PandaSet: 0.14</title></circle>
+<circle cx="270.1" cy="320.0" r="4" fill="#4cc38a"><title>WOD-Perc. on KITTI-360: 0.11</title></circle>
+<circle cx="278.7" cy="298.7" r="4" fill="#4cc38a"><title>WOD-Perc. on PAI-AV-NCore: 0.11</title></circle>
+</g>
+<g class="p123-series is-off" data-name="nuPlan-mini">
+<polygon points="300.0,253.8 375.4,244.6 345.9,320.0 425.7,445.7 300.0,385.1 263.3,356.7 252.8,320.0 263.1,283.1" fill="#b48ee8" fill-opacity="0.05" stroke="#b48ee8" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="300.0" cy="253.8" r="4" fill="#b48ee8"><title>nuPlan-mini on nuScenes: 0.24</title></circle>
+<circle cx="375.4" cy="244.6" r="4" fill="#b48ee8"><title>nuPlan-mini on AV2-Sensor: 0.39</title></circle>
+<circle cx="345.9" cy="320.0" r="4" fill="#b48ee8"><title>nuPlan-mini on WOD-Perc.: 0.17</title></circle>
+<circle cx="425.7" cy="445.7" r="4" fill="#b48ee8"><title>nuPlan-mini on nuPlan-mini: 0.66</title></circle>
+<circle cx="300.0" cy="385.1" r="4" fill="#b48ee8"><title>nuPlan-mini on CARLA: 0.24</title></circle>
+<circle cx="263.3" cy="356.7" r="4" fill="#b48ee8"><title>nuPlan-mini on PandaSet: 0.19</title></circle>
+<circle cx="252.8" cy="320.0" r="4" fill="#b48ee8"><title>nuPlan-mini on KITTI-360: 0.17</title></circle>
+<circle cx="263.1" cy="283.1" r="4" fill="#b48ee8"><title>nuPlan-mini on PAI-AV-NCore: 0.19</title></circle>
+</g>
+<g class="p123-series is-off" data-name="CARLA">
+<polygon points="300.0,255.7 353.2,266.8 342.6,320.0 344.7,364.7 300.0,500.5 264.7,355.3 251.1,320.0 273.1,293.1" fill="#e8645f" fill-opacity="0.05" stroke="#e8645f" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="300.0" cy="255.7" r="4" fill="#e8645f"><title>CARLA on nuScenes: 0.24</title></circle>
+<circle cx="353.2" cy="266.8" r="4" fill="#e8645f"><title>CARLA on AV2-Sensor: 0.28</title></circle>
+<circle cx="342.6" cy="320.0" r="4" fill="#e8645f"><title>CARLA on WOD-Perc.: 0.16</title></circle>
+<circle cx="344.7" cy="364.7" r="4" fill="#e8645f"><title>CARLA on nuPlan-mini: 0.23</title></circle>
+<circle cx="300.0" cy="500.5" r="4" fill="#e8645f"><title>CARLA on CARLA: 0.67</title></circle>
+<circle cx="264.7" cy="355.3" r="4" fill="#e8645f"><title>CARLA on PandaSet: 0.18</title></circle>
+<circle cx="251.1" cy="320.0" r="4" fill="#e8645f"><title>CARLA on KITTI-360: 0.18</title></circle>
+<circle cx="273.1" cy="293.1" r="4" fill="#e8645f"><title>CARLA on PAI-AV-NCore: 0.14</title></circle>
+</g>
+<g class="p123-series" data-name="Mixture">
+<polygon points="300.0,194.3 411.1,208.9 446.0,320.0 418.0,438.0 300.0,465.5 257.2,362.8 229.7,320.0 251.1,271.1" fill="#ffbe27" fill-opacity="0.16" stroke="#ffbe27" stroke-width="3" stroke-dasharray="8 5" stroke-linejoin="round"/>
+<circle cx="300.0" cy="194.3" r="4" fill="#ffbe27"><title>Mixture on nuScenes: 0.46</title></circle>
+<circle cx="411.1" cy="208.9" r="4" fill="#ffbe27"><title>Mixture on AV2-Sensor: 0.58</title></circle>
+<circle cx="446.0" cy="320.0" r="4" fill="#ffbe27"><title>Mixture on WOD-Perc.: 0.54</title></circle>
+<circle cx="418.0" cy="438.0" r="4" fill="#ffbe27"><title>Mixture on nuPlan-mini: 0.61</title></circle>
+<circle cx="300.0" cy="465.5" r="4" fill="#ffbe27"><title>Mixture on CARLA: 0.54</title></circle>
+<circle cx="257.2" cy="362.8" r="4" fill="#ffbe27"><title>Mixture on PandaSet: 0.22</title></circle>
+<circle cx="229.7" cy="320.0" r="4" fill="#ffbe27"><title>Mixture on KITTI-360: 0.26</title></circle>
+<circle cx="251.1" cy="271.1" r="4" fill="#ffbe27"><title>Mixture on PAI-AV-NCore: 0.26</title></circle>
+</g>
+<text x="900.0" y="34.0" font-size="22" font-weight="600" fill="#edf2f7" text-anchor="middle">BEVFormer-S</text>
+<polygon points="900.0,265.7 938.4,281.6 954.3,320.0 938.4,358.4 900.0,374.3 861.6,358.4 845.7,320.0 861.6,281.6" fill="none" stroke="#2e2e2e"/>
+<text x="906.0" y="279.7" font-size="13" font-weight="400" fill="#6e737a" text-anchor="start">0.20</text>
+<polygon points="900.0,211.4 976.8,243.2 1008.6,320.0 976.8,396.8 900.0,428.6 823.2,396.8 791.4,320.0 823.2,243.2" fill="none" stroke="#2e2e2e"/>
+<text x="906.0" y="225.4" font-size="13" font-weight="400" fill="#6e737a" text-anchor="start">0.40</text>
+<polygon points="900.0,157.1 1015.2,204.8 1062.9,320.0 1015.2,435.2 900.0,482.9 784.8,435.2 737.1,320.0 784.8,204.8" fill="none" stroke="#2e2e2e"/>
+<text x="906.0" y="171.1" font-size="13" font-weight="400" fill="#6e737a" text-anchor="start">0.60</text>
+<line x1="900.0" y1="320.0" x2="900.0" y2="130.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="900.0" y="104.6" font-size="15" font-weight="600" fill="#edf2f7" text-anchor="middle">nuScenes</text>
+<line x1="900.0" y1="320.0" x2="1034.4" y2="185.6" stroke="#2e2e2e" stroke-width="1"/>
+<text x="1055.8" y="169.2" font-size="15" font-weight="600" fill="#edf2f7" text-anchor="start">AV2-Sensor</text>
+<line x1="900.0" y1="320.0" x2="1090.0" y2="320.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="1120.4" y="325.0" font-size="15" font-weight="600" fill="#edf2f7" text-anchor="start">WOD-Perc.</text>
+<line x1="900.0" y1="320.0" x2="1034.4" y2="454.4" stroke="#2e2e2e" stroke-width="1"/>
+<text x="1055.8" y="480.8" font-size="15" font-weight="600" fill="#edf2f7" text-anchor="start">nuPlan-mini</text>
+<line x1="900.0" y1="320.0" x2="900.0" y2="510.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="900.0" y="545.4" font-size="15" font-weight="600" fill="#edf2f7" text-anchor="middle">CARLA</text>
+<line x1="900.0" y1="320.0" x2="765.6" y2="454.4" stroke="#2e2e2e" stroke-width="1"/>
+<text x="744.2" y="480.8" font-size="15" font-weight="400" fill="#aab1b8" text-anchor="end" font-style="italic">PandaSet</text>
+<line x1="900.0" y1="320.0" x2="710.0" y2="320.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="679.6" y="325.0" font-size="15" font-weight="400" fill="#aab1b8" text-anchor="end" font-style="italic">KITTI-360</text>
+<line x1="900.0" y1="320.0" x2="765.6" y2="185.6" stroke="#2e2e2e" stroke-width="1"/>
+<text x="744.2" y="169.2" font-size="15" font-weight="400" fill="#aab1b8" text-anchor="end" font-style="italic">PAI-AV-NCore</text>
+<g class="p123-series" data-name="nuScenes">
+<polygon points="900.0,166.9 970.8,249.2 976.0,320.0 980.8,400.8 900.0,409.8 846.6,373.4 826.4,320.0 857.4,277.4" fill="#5fa8e8" fill-opacity="0.05" stroke="#5fa8e8" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="900.0" cy="166.9" r="4" fill="#5fa8e8"><title>nuScenes on nuScenes: 0.56</title></circle>
+<circle cx="970.8" cy="249.2" r="4" fill="#5fa8e8"><title>nuScenes on AV2-Sensor: 0.37</title></circle>
+<circle cx="976.0" cy="320.0" r="4" fill="#5fa8e8"><title>nuScenes on WOD-Perc.: 0.28</title></circle>
+<circle cx="980.8" cy="400.8" r="4" fill="#5fa8e8"><title>nuScenes on nuPlan-mini: 0.42</title></circle>
+<circle cx="900.0" cy="409.8" r="4" fill="#5fa8e8"><title>nuScenes on CARLA: 0.33</title></circle>
+<circle cx="846.6" cy="373.4" r="4" fill="#5fa8e8"><title>nuScenes on PandaSet: 0.28</title></circle>
+<circle cx="826.4" cy="320.0" r="4" fill="#5fa8e8"><title>nuScenes on KITTI-360: 0.27</title></circle>
+<circle cx="857.4" cy="277.4" r="4" fill="#5fa8e8"><title>nuScenes on PAI-AV-NCore: 0.22</title></circle>
+</g>
+<g class="p123-series is-off" data-name="AV2-Sensor">
+<polygon points="900.0,255.4 1020.3,199.7 963.2,320.0 988.3,408.3 900.0,375.4 853.7,366.3 849.0,320.0 855.5,275.5" fill="#f0a050" fill-opacity="0.05" stroke="#f0a050" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="900.0" cy="255.4" r="4" fill="#f0a050"><title>AV2-Sensor on nuScenes: 0.24</title></circle>
+<circle cx="1020.3" cy="199.7" r="4" fill="#f0a050"><title>AV2-Sensor on AV2-Sensor: 0.63</title></circle>
+<circle cx="963.2" cy="320.0" r="4" fill="#f0a050"><title>AV2-Sensor on WOD-Perc.: 0.23</title></circle>
+<circle cx="988.3" cy="408.3" r="4" fill="#f0a050"><title>AV2-Sensor on nuPlan-mini: 0.46</title></circle>
+<circle cx="900.0" cy="375.4" r="4" fill="#f0a050"><title>AV2-Sensor on CARLA: 0.20</title></circle>
+<circle cx="853.7" cy="366.3" r="4" fill="#f0a050"><title>AV2-Sensor on PandaSet: 0.24</title></circle>
+<circle cx="849.0" cy="320.0" r="4" fill="#f0a050"><title>AV2-Sensor on KITTI-360: 0.19</title></circle>
+<circle cx="855.5" cy="275.5" r="4" fill="#f0a050"><title>AV2-Sensor on PAI-AV-NCore: 0.23</title></circle>
+</g>
+<g class="p123-series" data-name="WOD-Perc.">
+<polygon points="900.0,269.5 957.4,262.6 1050.1,320.0 957.6,377.6 900.0,375.6 867.0,353.0 846.8,320.0 871.4,291.4" fill="#4cc38a" fill-opacity="0.05" stroke="#4cc38a" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="900.0" cy="269.5" r="4" fill="#4cc38a"><title>WOD-Perc. on nuScenes: 0.19</title></circle>
+<circle cx="957.4" cy="262.6" r="4" fill="#4cc38a"><title>WOD-Perc. on AV2-Sensor: 0.30</title></circle>
+<circle cx="1050.1" cy="320.0" r="4" fill="#4cc38a"><title>WOD-Perc. on WOD-Perc.: 0.55</title></circle>
+<circle cx="957.6" cy="377.6" r="4" fill="#4cc38a"><title>WOD-Perc. on nuPlan-mini: 0.30</title></circle>
+<circle cx="900.0" cy="375.6" r="4" fill="#4cc38a"><title>WOD-Perc. on CARLA: 0.20</title></circle>
+<circle cx="867.0" cy="353.0" r="4" fill="#4cc38a"><title>WOD-Perc. on PandaSet: 0.17</title></circle>
+<circle cx="846.8" cy="320.0" r="4" fill="#4cc38a"><title>WOD-Perc. on KITTI-360: 0.20</title></circle>
+<circle cx="871.4" cy="291.4" r="4" fill="#4cc38a"><title>WOD-Perc. on PAI-AV-NCore: 0.15</title></circle>
+</g>
+<g class="p123-series is-off" data-name="nuPlan-mini">
+<polygon points="900.0,237.2 973.1,246.9 963.2,320.0 1026.3,446.3 900.0,383.0 863.5,356.5 823.5,320.0 863.1,283.1" fill="#b48ee8" fill-opacity="0.05" stroke="#b48ee8" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="900.0" cy="237.2" r="4" fill="#b48ee8"><title>nuPlan-mini on nuScenes: 0.30</title></circle>
+<circle cx="973.1" cy="246.9" r="4" fill="#b48ee8"><title>nuPlan-mini on AV2-Sensor: 0.38</title></circle>
+<circle cx="963.2" cy="320.0" r="4" fill="#b48ee8"><title>nuPlan-mini on WOD-Perc.: 0.23</title></circle>
+<circle cx="1026.3" cy="446.3" r="4" fill="#b48ee8"><title>nuPlan-mini on nuPlan-mini: 0.66</title></circle>
+<circle cx="900.0" cy="383.0" r="4" fill="#b48ee8"><title>nuPlan-mini on CARLA: 0.23</title></circle>
+<circle cx="863.5" cy="356.5" r="4" fill="#b48ee8"><title>nuPlan-mini on PandaSet: 0.19</title></circle>
+<circle cx="823.5" cy="320.0" r="4" fill="#b48ee8"><title>nuPlan-mini on KITTI-360: 0.28</title></circle>
+<circle cx="863.1" cy="283.1" r="4" fill="#b48ee8"><title>nuPlan-mini on PAI-AV-NCore: 0.19</title></circle>
+</g>
+<g class="p123-series is-off" data-name="CARLA">
+<polygon points="900.0,260.8 951.6,268.4 947.2,320.0 954.1,374.1 900.0,475.0 860.5,359.5 847.1,320.0 871.8,291.8" fill="#e8645f" fill-opacity="0.05" stroke="#e8645f" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="900.0" cy="260.8" r="4" fill="#e8645f"><title>CARLA on nuScenes: 0.22</title></circle>
+<circle cx="951.6" cy="268.4" r="4" fill="#e8645f"><title>CARLA on AV2-Sensor: 0.27</title></circle>
+<circle cx="947.2" cy="320.0" r="4" fill="#e8645f"><title>CARLA on WOD-Perc.: 0.17</title></circle>
+<circle cx="954.1" cy="374.1" r="4" fill="#e8645f"><title>CARLA on nuPlan-mini: 0.28</title></circle>
+<circle cx="900.0" cy="475.0" r="4" fill="#e8645f"><title>CARLA on CARLA: 0.57</title></circle>
+<circle cx="860.5" cy="359.5" r="4" fill="#e8645f"><title>CARLA on PandaSet: 0.21</title></circle>
+<circle cx="847.1" cy="320.0" r="4" fill="#e8645f"><title>CARLA on KITTI-360: 0.20</title></circle>
+<circle cx="871.8" cy="291.8" r="4" fill="#e8645f"><title>CARLA on PAI-AV-NCore: 0.15</title></circle>
+</g>
+<g class="p123-series" data-name="Mixture">
+<polygon points="900.0,169.9 1010.9,209.1 1051.7,320.0 1024.6,444.6 900.0,472.5 833.6,386.4 776.8,320.0 837.2,257.2" fill="#ffbe27" fill-opacity="0.16" stroke="#ffbe27" stroke-width="3" stroke-dasharray="8 5" stroke-linejoin="round"/>
+<circle cx="900.0" cy="169.9" r="4" fill="#ffbe27"><title>Mixture on nuScenes: 0.55</title></circle>
+<circle cx="1010.9" cy="209.1" r="4" fill="#ffbe27"><title>Mixture on AV2-Sensor: 0.58</title></circle>
+<circle cx="1051.7" cy="320.0" r="4" fill="#ffbe27"><title>Mixture on WOD-Perc.: 0.56</title></circle>
+<circle cx="1024.6" cy="444.6" r="4" fill="#ffbe27"><title>Mixture on nuPlan-mini: 0.65</title></circle>
+<circle cx="900.0" cy="472.5" r="4" fill="#ffbe27"><title>Mixture on CARLA: 0.56</title></circle>
+<circle cx="833.6" cy="386.4" r="4" fill="#ffbe27"><title>Mixture on PandaSet: 0.35</title></circle>
+<circle cx="776.8" cy="320.0" r="4" fill="#ffbe27"><title>Mixture on KITTI-360: 0.45</title></circle>
+<circle cx="837.2" cy="257.2" r="4" fill="#ffbe27"><title>Mixture on PAI-AV-NCore: 0.33</title></circle>
+</g>
+</svg>
+          <figcaption><strong>Figure 4.</strong> Detection score (modified NDS, vehicles) per evaluation dataset. Select training sets to compare them. Datasets in italics are never seen in training.</figcaption>
+        </figure>
+        <figure class="p123-figure" id="fig-det-example">
+          <div class="p123-controls" role="group" aria-label="Training data">
+            <button type="button" data-src="img/det_nuscenes.webp?v=2" aria-pressed="true">Trained on nuScenes</button>
+            <button type="button" data-src="img/det_mix.webp?v=2" aria-pressed="false">Trained on Mixture</button>
+            <span class="p123-note">Tested zero-shot on PandaSet</span>
+          </div>
+          <img class="p123-swap" src="img/det_nuscenes.webp?v=2" alt="BEVFormer-S predictions on a PandaSet frame: camera view with boxes and bird's-eye view with ground truth and predictions" width="1117" height="446" loading="lazy">
+          <figcaption><strong>Figure 5.</strong> BEVFormer-S on PandaSet, whose camera rig no model sees in training. Orange: ground truth; blue: predictions. Switch between the model trained on nuScenes and the one trained on Mixture.</figcaption>
+        </figure>
+
+        <h3 id="study-e2e">End-to-end driving</h3>
+        <p>We train two policies with the same planning decoder: TransFuser-K1<sup><a href="#ref-transfuser" id="cite-transfuser">[10]</a></sup> (67M parameters, introduced in our <a href="/blog/2026-11-02-py123d-garage/">py123d_garage post</a>), which learns the mapping from image to bird's-eye view, and BEVFormer-K1 (51M), which projects bird's-eye-view queries into the image through the calibrated camera model of each dataset. Both read the front camera and predict a 6.4 s trajectory. All policies train on about 1,600 hours of PAI-AV, to which we add NuRec, nuPlan, nuScenes or CARLA, or all four (Mixture). Every configuration trains on the same number of samples. We evaluate in closed loop in HUGSIM<sup><a href="#ref-hugsim" id="cite-hugsim">[11]</a></sup> and AlpaSim<sup><a href="#ref-alpasim" id="cite-alpasim">[12]</a></sup>, and in open loop with the PDM score<sup><a href="#ref-navsim" id="cite-navsim">[13]</a></sup> on six datasets.</p>
+        <ul class="p123-list">
+          <li><strong>Scale alone was not sufficient in our experiments.</strong> With 1,600 hours of PAI-AV alone, the policies score below 20 % on HUGSIM (<a href="#fig-closed-loop">Figure 6</a>). They see only the fisheye cameras of one rig. BEVFormer-K1 suffers most, because its projection takes the calibration as input, and the calibration is constant on a single rig.</li>
+          <li><strong>Adding a second dataset helps.</strong> Any added dataset with pinhole-like cameras raises the scores on HUGSIM and AlpaSim nuPlan; on AlpaSim NuRec, which shares the PAI-AV rig, the added data matters less. Adding only CARLA raises BEVFormer-K1 by 16 points on HUGSIM and by 48 points on AlpaSim nuPlan.</li>
+          <li><strong>Mixing is a safe default.</strong> Without choosing which dataset to add, Mixture stays within 3 points of the best single addition on HUGSIM, AlpaSim nuPlan and all six open-loop datasets (<a href="#fig-radar-e2e">Figure 7</a>).</li>
+          <li><strong>Evaluation is noisy.</strong> Different benchmarks give different results, and closed-loop scores vary strongly between seeds, as the error bars on AlpaSim NuRec show. Generalization therefore has to be measured on many datasets and benchmarks.</li>
+        </ul>
+        <figure class="p123-figure" id="fig-closed-loop">
+          <div class="p123-fig-title">Closed-loop E2E Driving</div>
+          <svg class="p123-closed-loop" viewBox="0 0 1200 520" width="100%" role="img" aria-label="Closed-loop scores of TransFuser-K1 and BEVFormer-K1 for each training mixture on HUGSIM, AlpaSim nuPlan and AlpaSim NuRec" style="font-family: var(--font-sans), "Space Grotesk", system-ui, sans-serif; display: block">
+<text x="184.0" y="101.0" font-size="16" font-weight="400" fill="#aab1b8" text-anchor="end">PAI-AV only</text>
+<text x="184.0" y="151.0" font-size="16" font-weight="400" fill="#aab1b8" text-anchor="end">+ NuRec</text>
+<text x="184.0" y="201.0" font-size="16" font-weight="400" fill="#aab1b8" text-anchor="end">+ nuPlan</text>
+<text x="184.0" y="251.0" font-size="16" font-weight="400" fill="#aab1b8" text-anchor="end">+ nuScenes</text>
+<text x="184.0" y="301.0" font-size="16" font-weight="400" fill="#aab1b8" text-anchor="end">+ CARLA</text>
+<text x="184.0" y="351.0" font-size="16" font-weight="600" fill="#edf2f7" text-anchor="end">Mixture without labels</text>
+<rect x="0" y="373.0" width="1200" height="46" rx="8" fill="#ffbe27" fill-opacity="0.08"/>
+<text x="184.0" y="401.0" font-size="16" font-weight="600" fill="#edf2f7" text-anchor="end">Mixture</text>
+<text x="342.5" y="34.0" font-size="19" font-weight="600" fill="#edf2f7" text-anchor="middle">HUGSIM</text>
+<line x1="200.0" y1="66.0" x2="200.0" y2="420.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="200.0" y="444.0" font-size="14" font-weight="400" fill="#6e737a" text-anchor="middle">0</text>
+<line x1="257.0" y1="66.0" x2="257.0" y2="420.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="257.0" y="444.0" font-size="14" font-weight="400" fill="#6e737a" text-anchor="middle">10</text>
+<line x1="314.0" y1="66.0" x2="314.0" y2="420.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="314.0" y="444.0" font-size="14" font-weight="400" fill="#6e737a" text-anchor="middle">20</text>
+<line x1="371.0" y1="66.0" x2="371.0" y2="420.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="371.0" y="444.0" font-size="14" font-weight="400" fill="#6e737a" text-anchor="middle">30</text>
+<line x1="428.0" y1="66.0" x2="428.0" y2="420.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="428.0" y="444.0" font-size="14" font-weight="400" fill="#6e737a" text-anchor="middle">40</text>
+<line x1="485.0" y1="66.0" x2="485.0" y2="420.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="485.0" y="444.0" font-size="14" font-weight="400" fill="#6e737a" text-anchor="middle">50</text>
+<line x1="285.5" y1="89.0" x2="319.7" y2="89.0" stroke="#6a6a6a" stroke-width="2"/>
+<circle cx="302.6" cy="89" r="6" fill="#d2d8df"><title>TransFuser-K1, PAI-AV only: 18 ± 3</title></circle>
+<line x1="217.1" y1="103.0" x2="228.5" y2="103.0" stroke="#6a6a6a" stroke-width="2"/>
+<rect x="217.3" y="97.5" width="11" height="11" fill="none" stroke="#d2d8df" stroke-width="2.5"><title>BEVFormer-K1, PAI-AV only: 4 ± 1</title></rect>
+<line x1="285.5" y1="139.0" x2="353.9" y2="139.0" stroke="#6a6a6a" stroke-width="2"/>
+<circle cx="319.7" cy="139" r="6" fill="#d2d8df"><title>TransFuser-K1, + NuRec: 21 ± 6</title></circle>
+<line x1="217.1" y1="153.0" x2="217.1" y2="153.0" stroke="#6a6a6a" stroke-width="2"/>
+<rect x="211.6" y="147.5" width="11" height="11" fill="none" stroke="#d2d8df" stroke-width="2.5"><title>BEVFormer-K1, + NuRec: 3 ± 0</title></rect>
+<line x1="388.1" y1="189.0" x2="399.5" y2="189.0" stroke="#6a6a6a" stroke-width="2"/>
+<circle cx="393.8" cy="189" r="6" fill="#d2d8df"><title>TransFuser-K1, + nuPlan: 34 ± 1</title></circle>
+<line x1="353.9" y1="203.0" x2="365.3" y2="203.0" stroke="#6a6a6a" stroke-width="2"/>
+<rect x="354.1" y="197.5" width="11" height="11" fill="none" stroke="#d2d8df" stroke-width="2.5"><title>BEVFormer-K1, + nuPlan: 28 ± 1</title></rect>
+<line x1="359.6" y1="239.0" x2="382.4" y2="239.0" stroke="#6a6a6a" stroke-width="2"/>
+<circle cx="371.0" cy="239" r="6" fill="#d2d8df"><title>TransFuser-K1, + nuScenes: 30 ± 2</title></circle>
+<line x1="353.9" y1="253.0" x2="388.1" y2="253.0" stroke="#6a6a6a" stroke-width="2"/>
+<rect x="365.5" y="247.5" width="11" height="11" fill="none" stroke="#d2d8df" stroke-width="2.5"><title>BEVFormer-K1, + nuScenes: 30 ± 3</title></rect>
+<line x1="331.1" y1="289.0" x2="342.5" y2="289.0" stroke="#6a6a6a" stroke-width="2"/>
+<circle cx="336.8" cy="289" r="6" fill="#d2d8df"><title>TransFuser-K1, + CARLA: 24 ± 1</title></circle>
+<line x1="308.3" y1="303.0" x2="319.7" y2="303.0" stroke="#6a6a6a" stroke-width="2"/>
+<rect x="308.5" y="297.5" width="11" height="11" fill="none" stroke="#d2d8df" stroke-width="2.5"><title>BEVFormer-K1, + CARLA: 20 ± 1</title></rect>
+<line x1="348.2" y1="339.0" x2="359.6" y2="339.0" stroke="#6a6a6a" stroke-width="2"/>
+<circle cx="353.9" cy="339" r="6" fill="#d2d8df"><title>TransFuser-K1, Mixture without labels: 27 ± 1</title></circle>
+<line x1="302.6" y1="353.0" x2="348.2" y2="353.0" stroke="#6a6a6a" stroke-width="2"/>
+<rect x="319.9" y="347.5" width="11" height="11" fill="none" stroke="#d2d8df" stroke-width="2.5"><title>BEVFormer-K1, Mixture without labels: 22 ± 4</title></rect>
+<line x1="382.4" y1="389.0" x2="393.8" y2="389.0" stroke="#6a6a6a" stroke-width="2"/>
+<circle cx="388.1" cy="389" r="6" fill="#ffbe27"><title>TransFuser-K1, Mixture: 33 ± 1</title></circle>
+<line x1="348.2" y1="403.0" x2="359.6" y2="403.0" stroke="#6a6a6a" stroke-width="2"/>
+<rect x="348.4" y="397.5" width="11" height="11" fill="none" stroke="#ffbe27" stroke-width="2.5"><title>BEVFormer-K1, Mixture: 27 ± 1</title></rect>
+<text x="682.5" y="34.0" font-size="19" font-weight="600" fill="#edf2f7" text-anchor="middle">AlpaSim nuPlan</text>
+<line x1="540.0" y1="66.0" x2="540.0" y2="420.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="540.0" y="444.0" font-size="14" font-weight="400" fill="#6e737a" text-anchor="middle">0</text>
+<line x1="611.2" y1="66.0" x2="611.2" y2="420.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="611.2" y="444.0" font-size="14" font-weight="400" fill="#6e737a" text-anchor="middle">25</text>
+<line x1="682.5" y1="66.0" x2="682.5" y2="420.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="682.5" y="444.0" font-size="14" font-weight="400" fill="#6e737a" text-anchor="middle">50</text>
+<line x1="753.8" y1="66.0" x2="753.8" y2="420.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="753.8" y="444.0" font-size="14" font-weight="400" fill="#6e737a" text-anchor="middle">75</text>
+<line x1="825.0" y1="66.0" x2="825.0" y2="420.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="825.0" y="444.0" font-size="14" font-weight="400" fill="#6e737a" text-anchor="middle">100</text>
+<line x1="720.1" y1="89.0" x2="724.7" y2="89.0" stroke="#6a6a6a" stroke-width="2"/>
+<circle cx="722.4" cy="89" r="6" fill="#d2d8df"><title>TransFuser-K1, PAI-AV only: 64.0 ± 0.8</title></circle>
+<line x1="608.4" y1="103.0" x2="658.0" y2="103.0" stroke="#6a6a6a" stroke-width="2"/>
+<rect x="627.7" y="97.5" width="11" height="11" fill="none" stroke="#d2d8df" stroke-width="2.5"><title>BEVFormer-K1, PAI-AV only: 32.7 ± 8.7</title></rect>
+<line x1="719.8" y1="139.0" x2="730.1" y2="139.0" stroke="#6a6a6a" stroke-width="2"/>
+<circle cx="725.0" cy="139" r="6" fill="#d2d8df"><title>TransFuser-K1, + NuRec: 64.9 ± 1.8</title></circle>
+<line x1="564.2" y1="153.0" x2="638.9" y2="153.0" stroke="#6a6a6a" stroke-width="2"/>
+<rect x="596.1" y="147.5" width="11" height="11" fill="none" stroke="#d2d8df" stroke-width="2.5"><title>BEVFormer-K1, + NuRec: 21.6 ± 13.1</title></rect>
+<line x1="792.5" y1="189.0" x2="795.4" y2="189.0" stroke="#6a6a6a" stroke-width="2"/>
+<circle cx="793.9" cy="189" r="6" fill="#d2d8df"><title>TransFuser-K1, + nuPlan: 89.1 ± 0.5</title></circle>
+<line x1="795.4" y1="203.0" x2="807.9" y2="203.0" stroke="#6a6a6a" stroke-width="2"/>
+<rect x="796.1" y="197.5" width="11" height="11" fill="none" stroke="#d2d8df" stroke-width="2.5"><title>BEVFormer-K1, + nuPlan: 91.8 ± 2.2</title></rect>
+<line x1="759.5" y1="239.0" x2="772.0" y2="239.0" stroke="#6a6a6a" stroke-width="2"/>
+<circle cx="765.7" cy="239" r="6" fill="#d2d8df"><title>TransFuser-K1, + nuScenes: 79.2 ± 2.2</title></circle>
+<line x1="784.8" y1="253.0" x2="792.8" y2="253.0" stroke="#6a6a6a" stroke-width="2"/>
+<rect x="783.3" y="247.5" width="11" height="11" fill="none" stroke="#d2d8df" stroke-width="2.5"><title>BEVFormer-K1, + nuScenes: 87.3 ± 1.4</title></rect>
+<line x1="772.8" y1="289.0" x2="774.0" y2="289.0" stroke="#6a6a6a" stroke-width="2"/>
+<circle cx="773.4" cy="289" r="6" fill="#d2d8df"><title>TransFuser-K1, + CARLA: 81.9 ± 0.2</title></circle>
+<line x1="769.1" y1="303.0" x2="772.6" y2="303.0" stroke="#6a6a6a" stroke-width="2"/>
+<rect x="765.4" y="297.5" width="11" height="11" fill="none" stroke="#d2d8df" stroke-width="2.5"><title>BEVFormer-K1, + CARLA: 81.0 ± 0.6</title></rect>
+<line x1="778.8" y1="339.0" x2="782.2" y2="339.0" stroke="#6a6a6a" stroke-width="2"/>
+<circle cx="780.5" cy="339" r="6" fill="#d2d8df"><title>TransFuser-K1, Mixture without labels: 84.4 ± 0.6</title></circle>
+<line x1="796.2" y1="353.0" x2="804.8" y2="353.0" stroke="#6a6a6a" stroke-width="2"/>
+<rect x="795.0" y="347.5" width="11" height="11" fill="none" stroke="#d2d8df" stroke-width="2.5"><title>BEVFormer-K1, Mixture without labels: 91.4 ± 1.5</title></rect>
+<line x1="792.2" y1="389.0" x2="795.1" y2="389.0" stroke="#6a6a6a" stroke-width="2"/>
+<circle cx="793.6" cy="389" r="6" fill="#ffbe27"><title>TransFuser-K1, Mixture: 89.0 ± 0.5</title></circle>
+<line x1="797.1" y1="403.0" x2="807.3" y2="403.0" stroke="#6a6a6a" stroke-width="2"/>
+<rect x="796.7" y="397.5" width="11" height="11" fill="none" stroke="#ffbe27" stroke-width="2.5"><title>BEVFormer-K1, Mixture: 92.0 ± 1.8</title></rect>
+<text x="1022.5" y="34.0" font-size="19" font-weight="600" fill="#edf2f7" text-anchor="middle">AlpaSim NuRec</text>
+<line x1="880.0" y1="66.0" x2="880.0" y2="420.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="880.0" y="444.0" font-size="14" font-weight="400" fill="#6e737a" text-anchor="middle">50</text>
+<line x1="1022.5" y1="66.0" x2="1022.5" y2="420.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="1022.5" y="444.0" font-size="14" font-weight="400" fill="#6e737a" text-anchor="middle">75</text>
+<line x1="1165.0" y1="66.0" x2="1165.0" y2="420.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="1165.0" y="444.0" font-size="14" font-weight="400" fill="#6e737a" text-anchor="middle">100</text>
+<line x1="1022.5" y1="89.0" x2="1030.5" y2="89.0" stroke="#6a6a6a" stroke-width="2"/>
+<circle cx="1026.5" cy="89" r="6" fill="#d2d8df"><title>TransFuser-K1, PAI-AV only: 75.7 ± 0.7</title></circle>
+<line x1="1006.0" y1="103.0" x2="1034.5" y2="103.0" stroke="#6a6a6a" stroke-width="2"/>
+<rect x="1014.7" y="97.5" width="11" height="11" fill="none" stroke="#d2d8df" stroke-width="2.5"><title>BEVFormer-K1, PAI-AV only: 74.6 ± 2.5</title></rect>
+<line x1="943.8" y1="139.0" x2="1047.6" y2="139.0" stroke="#6a6a6a" stroke-width="2"/>
+<circle cx="995.7" cy="139" r="6" fill="#d2d8df"><title>TransFuser-K1, + NuRec: 70.3 ± 9.1</title></circle>
+<line x1="1014.5" y1="153.0" x2="1074.9" y2="153.0" stroke="#6a6a6a" stroke-width="2"/>
+<rect x="1039.2" y="147.5" width="11" height="11" fill="none" stroke="#d2d8df" stroke-width="2.5"><title>BEVFormer-K1, + NuRec: 78.9 ± 5.3</title></rect>
+<line x1="939.3" y1="189.0" x2="1064.7" y2="189.0" stroke="#6a6a6a" stroke-width="2"/>
+<circle cx="1002.0" cy="189" r="6" fill="#d2d8df"><title>TransFuser-K1, + nuPlan: 71.4 ± 11.0</title></circle>
+<line x1="938.7" y1="203.0" x2="1073.2" y2="203.0" stroke="#6a6a6a" stroke-width="2"/>
+<rect x="1000.5" y="197.5" width="11" height="11" fill="none" stroke="#d2d8df" stroke-width="2.5"><title>BEVFormer-K1, + nuPlan: 72.1 ± 11.8</title></rect>
+<line x1="1008.8" y1="239.0" x2="1024.8" y2="239.0" stroke="#6a6a6a" stroke-width="2"/>
+<circle cx="1016.8" cy="239" r="6" fill="#d2d8df"><title>TransFuser-K1, + nuScenes: 74.0 ± 1.4</title></circle>
+<line x1="1043.6" y1="253.0" x2="1081.2" y2="253.0" stroke="#6a6a6a" stroke-width="2"/>
+<rect x="1056.9" y="247.5" width="11" height="11" fill="none" stroke="#d2d8df" stroke-width="2.5"><title>BEVFormer-K1, + nuScenes: 82.0 ± 3.3</title></rect>
+<line x1="1005.4" y1="289.0" x2="1037.3" y2="289.0" stroke="#6a6a6a" stroke-width="2"/>
+<circle cx="1021.4" cy="289" r="6" fill="#d2d8df"><title>TransFuser-K1, + CARLA: 74.8 ± 2.8</title></circle>
+<line x1="1037.9" y1="303.0" x2="1063.0" y2="303.0" stroke="#6a6a6a" stroke-width="2"/>
+<rect x="1044.9" y="297.5" width="11" height="11" fill="none" stroke="#d2d8df" stroke-width="2.5"><title>BEVFormer-K1, + CARLA: 79.9 ± 2.2</title></rect>
+<line x1="1025.3" y1="339.0" x2="1028.8" y2="339.0" stroke="#6a6a6a" stroke-width="2"/>
+<circle cx="1027.1" cy="339" r="6" fill="#d2d8df"><title>TransFuser-K1, Mixture without labels: 75.8 ± 0.3</title></circle>
+<line x1="995.7" y1="353.0" x2="1071.0" y2="353.0" stroke="#6a6a6a" stroke-width="2"/>
+<rect x="1027.8" y="347.5" width="11" height="11" fill="none" stroke="#d2d8df" stroke-width="2.5"><title>BEVFormer-K1, Mixture without labels: 76.9 ± 6.6</title></rect>
+<line x1="1025.3" y1="389.0" x2="1039.0" y2="389.0" stroke="#6a6a6a" stroke-width="2"/>
+<circle cx="1032.2" cy="389" r="6" fill="#ffbe27"><title>TransFuser-K1, Mixture: 76.7 ± 1.2</title></circle>
+<line x1="966.1" y1="403.0" x2="1066.4" y2="403.0" stroke="#6a6a6a" stroke-width="2"/>
+<rect x="1010.7" y="397.5" width="11" height="11" fill="none" stroke="#ffbe27" stroke-width="2.5"><title>BEVFormer-K1, Mixture: 73.9 ± 8.8</title></rect>
+<circle cx="206" cy="471" r="6" fill="#d2d8df"/>
+<text x="220.0" y="476.0" font-size="15" font-weight="400" fill="#aab1b8" text-anchor="start">TransFuser-K1</text>
+<rect x="352" y="465.5" width="11" height="11" fill="none" stroke="#d2d8df" stroke-width="2.5"/>
+<text x="372.0" y="476.0" font-size="15" font-weight="400" fill="#aab1b8" text-anchor="start">BEVFormer-K1</text>
+<text x="510.0" y="476.0" font-size="15" font-weight="400" fill="#6e737a" text-anchor="start">score in %, mean ± standard deviation over three seeds</text>
+</svg>
+          <figcaption><strong>Figure 6.</strong> Closed-loop scores for each training mixture. All policies train on PAI-AV; a plus marks the dataset added to it, and Mixture adds all four. HUGSIM without route input (262 scenarios outside the nuScenes training split); AlpaSim with route target points on 1,485 nuPlan and 441 NuRec scenes.</figcaption>
+        </figure>
+        <figure class="p123-figure" id="fig-radar-e2e">
+          <div class="p123-fig-title">Open-loop E2E Driving</div>
+          <div class="p123-controls" data-toggles="p123-radar-e2e"><span class="p123-label">Training data</span></div>
+          <svg class="p123-radar-e2e" viewBox="0 0 1200 600" width="100%" role="img" aria-label="Open-loop PDMS of TransFuser-K1 and BEVFormer-K1 per evaluation dataset for each training mixture" style="font-family: var(--font-sans), "Space Grotesk", system-ui, sans-serif; display: block">
+<text x="300.0" y="34.0" font-size="22" font-weight="600" fill="#edf2f7" text-anchor="middle">TransFuser-K1</text>
+<polygon points="300.0,272.5 341.1,296.2 341.1,343.8 300.0,367.5 258.9,343.8 258.9,296.2" fill="none" stroke="#2e2e2e"/>
+<text x="306.0" y="286.5" font-size="13" font-weight="400" fill="#6e737a" text-anchor="start">25</text>
+<polygon points="300.0,225.0 382.3,272.5 382.3,367.5 300.0,415.0 217.7,367.5 217.7,272.5" fill="none" stroke="#2e2e2e"/>
+<text x="306.0" y="239.0" font-size="13" font-weight="400" fill="#6e737a" text-anchor="start">50</text>
+<polygon points="300.0,177.5 423.4,248.8 423.4,391.2 300.0,462.5 176.6,391.3 176.6,248.8" fill="none" stroke="#2e2e2e"/>
+<text x="306.0" y="191.5" font-size="13" font-weight="400" fill="#6e737a" text-anchor="start">75</text>
+<polygon points="300.0,130.0 464.5,225.0 464.5,415.0 300.0,510.0 135.5,415.0 135.5,225.0" fill="none" stroke="#2e2e2e"/>
+<text x="306.0" y="144.0" font-size="13" font-weight="400" fill="#6e737a" text-anchor="start">100</text>
+<line x1="300.0" y1="320.0" x2="300.0" y2="130.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="300.0" y="104.6" font-size="15" font-weight="600" fill="#edf2f7" text-anchor="middle">NuRec</text>
+<line x1="300.0" y1="320.0" x2="464.5" y2="225.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="490.9" y="214.8" font-size="15" font-weight="600" fill="#edf2f7" text-anchor="start">nuPlan</text>
+<line x1="300.0" y1="320.0" x2="464.5" y2="415.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="490.9" y="435.2" font-size="15" font-weight="600" fill="#edf2f7" text-anchor="start">nuScenes</text>
+<line x1="300.0" y1="320.0" x2="300.0" y2="510.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="300.0" y="545.4" font-size="15" font-weight="600" fill="#edf2f7" text-anchor="middle">CARLA</text>
+<line x1="300.0" y1="320.0" x2="135.5" y2="415.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="109.1" y="435.2" font-size="15" font-weight="400" fill="#aab1b8" text-anchor="end" font-style="italic">AV2-Sensor</text>
+<line x1="300.0" y1="320.0" x2="135.5" y2="225.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="109.1" y="214.8" font-size="15" font-weight="400" fill="#aab1b8" text-anchor="end" font-style="italic">WOD-Perc.</text>
+<g class="p123-series" data-name="PAI-AV only">
+<polygon points="300.0,144.8 422.3,249.4 411.4,384.3 300.0,404.0 195.8,380.1 192.7,258.1" fill="#9aa3ad" fill-opacity="0.05" stroke="#9aa3ad" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="300.0" cy="144.8" r="4" fill="#9aa3ad"><title>PAI-AV only on NuRec: 92.2</title></circle>
+<circle cx="422.3" cy="249.4" r="4" fill="#9aa3ad"><title>PAI-AV only on nuPlan: 74.3</title></circle>
+<circle cx="411.4" cy="384.3" r="4" fill="#9aa3ad"><title>PAI-AV only on nuScenes: 67.7</title></circle>
+<circle cx="300.0" cy="404.0" r="4" fill="#9aa3ad"><title>PAI-AV only on CARLA: 44.2</title></circle>
+<circle cx="195.8" cy="380.1" r="4" fill="#9aa3ad"><title>PAI-AV only on AV2-Sensor: 63.3</title></circle>
+<circle cx="192.7" cy="258.1" r="4" fill="#9aa3ad"><title>PAI-AV only on WOD-Perc.: 65.2</title></circle>
+</g>
+<g class="p123-series is-off" data-name="+NuRec">
+<polygon points="300.0,145.2 424.2,248.3 409.4,383.2 300.0,403.8 196.7,379.7 193.5,258.5" fill="#e8d35f" fill-opacity="0.05" stroke="#e8d35f" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="300.0" cy="145.2" r="4" fill="#e8d35f"><title>+NuRec on NuRec: 92</title></circle>
+<circle cx="424.2" cy="248.3" r="4" fill="#e8d35f"><title>+NuRec on nuPlan: 75.5</title></circle>
+<circle cx="409.4" cy="383.2" r="4" fill="#e8d35f"><title>+NuRec on nuScenes: 66.5</title></circle>
+<circle cx="300.0" cy="403.8" r="4" fill="#e8d35f"><title>+NuRec on CARLA: 44.1</title></circle>
+<circle cx="196.7" cy="379.7" r="4" fill="#e8d35f"><title>+NuRec on AV2-Sensor: 62.8</title></circle>
+<circle cx="193.5" cy="258.5" r="4" fill="#e8d35f"><title>+NuRec on WOD-Perc.: 64.7</title></circle>
+</g>
+<g class="p123-series is-off" data-name="+nuPlan">
+<polygon points="300.0,146.0 456.2,229.8 442.7,402.4 300.0,431.0 198.6,378.5 171.0,245.5" fill="#b48ee8" fill-opacity="0.05" stroke="#b48ee8" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="300.0" cy="146.0" r="4" fill="#b48ee8"><title>+nuPlan on NuRec: 91.6</title></circle>
+<circle cx="456.2" cy="229.8" r="4" fill="#b48ee8"><title>+nuPlan on nuPlan: 94.9</title></circle>
+<circle cx="442.7" cy="402.4" r="4" fill="#b48ee8"><title>+nuPlan on nuScenes: 86.7</title></circle>
+<circle cx="300.0" cy="431.0" r="4" fill="#b48ee8"><title>+nuPlan on CARLA: 58.4</title></circle>
+<circle cx="198.6" cy="378.5" r="4" fill="#b48ee8"><title>+nuPlan on AV2-Sensor: 61.6</title></circle>
+<circle cx="171.0" cy="245.5" r="4" fill="#b48ee8"><title>+nuPlan on WOD-Perc.: 78.4</title></circle>
+</g>
+<g class="p123-series is-off" data-name="+nuScenes">
+<polygon points="300.0,144.1 446.8,235.3 441.0,401.4 300.0,427.0 193.0,381.8 170.2,245.0" fill="#5fa8e8" fill-opacity="0.05" stroke="#5fa8e8" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="300.0" cy="144.1" r="4" fill="#5fa8e8"><title>+nuScenes on NuRec: 92.6</title></circle>
+<circle cx="446.8" cy="235.3" r="4" fill="#5fa8e8"><title>+nuScenes on nuPlan: 89.2</title></circle>
+<circle cx="441.0" cy="401.4" r="4" fill="#5fa8e8"><title>+nuScenes on nuScenes: 85.7</title></circle>
+<circle cx="300.0" cy="427.0" r="4" fill="#5fa8e8"><title>+nuScenes on CARLA: 56.3</title></circle>
+<circle cx="193.0" cy="381.8" r="4" fill="#5fa8e8"><title>+nuScenes on AV2-Sensor: 65</title></circle>
+<circle cx="170.2" cy="245.0" r="4" fill="#5fa8e8"><title>+nuScenes on WOD-Perc.: 78.9</title></circle>
+</g>
+<g class="p123-series" data-name="+CARLA">
+<polygon points="300.0,144.4 425.4,247.6 410.2,383.6 300.0,442.0 210.0,372.0 198.8,261.6" fill="#e8645f" fill-opacity="0.05" stroke="#e8645f" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="300.0" cy="144.4" r="4" fill="#e8645f"><title>+CARLA on NuRec: 92.4</title></circle>
+<circle cx="425.4" cy="247.6" r="4" fill="#e8645f"><title>+CARLA on nuPlan: 76.2</title></circle>
+<circle cx="410.2" cy="383.6" r="4" fill="#e8645f"><title>+CARLA on nuScenes: 67</title></circle>
+<circle cx="300.0" cy="442.0" r="4" fill="#e8645f"><title>+CARLA on CARLA: 64.2</title></circle>
+<circle cx="210.0" cy="372.0" r="4" fill="#e8645f"><title>+CARLA on AV2-Sensor: 54.7</title></circle>
+<circle cx="198.8" cy="261.6" r="4" fill="#e8645f"><title>+CARLA on WOD-Perc.: 61.5</title></circle>
+</g>
+<g class="p123-series" data-name="Mixture">
+<polygon points="300.0,145.0 456.2,229.8 445.0,403.7 300.0,438.9 198.0,378.9 169.5,244.7" fill="#ffbe27" fill-opacity="0.16" stroke="#ffbe27" stroke-width="3" stroke-dasharray="8 5" stroke-linejoin="round"/>
+<circle cx="300.0" cy="145.0" r="4" fill="#ffbe27"><title>Mixture on NuRec: 92.1</title></circle>
+<circle cx="456.2" cy="229.8" r="4" fill="#ffbe27"><title>Mixture on nuPlan: 94.9</title></circle>
+<circle cx="445.0" cy="403.7" r="4" fill="#ffbe27"><title>Mixture on nuScenes: 88.1</title></circle>
+<circle cx="300.0" cy="438.9" r="4" fill="#ffbe27"><title>Mixture on CARLA: 62.6</title></circle>
+<circle cx="198.0" cy="378.9" r="4" fill="#ffbe27"><title>Mixture on AV2-Sensor: 62</title></circle>
+<circle cx="169.5" cy="244.7" r="4" fill="#ffbe27"><title>Mixture on WOD-Perc.: 79.3</title></circle>
+</g>
+<text x="900.0" y="34.0" font-size="22" font-weight="600" fill="#edf2f7" text-anchor="middle">BEVFormer-K1</text>
+<polygon points="900.0,272.5 941.1,296.2 941.1,343.8 900.0,367.5 858.9,343.8 858.9,296.2" fill="none" stroke="#2e2e2e"/>
+<text x="906.0" y="286.5" font-size="13" font-weight="400" fill="#6e737a" text-anchor="start">25</text>
+<polygon points="900.0,225.0 982.3,272.5 982.3,367.5 900.0,415.0 817.7,367.5 817.7,272.5" fill="none" stroke="#2e2e2e"/>
+<text x="906.0" y="239.0" font-size="13" font-weight="400" fill="#6e737a" text-anchor="start">50</text>
+<polygon points="900.0,177.5 1023.4,248.8 1023.4,391.2 900.0,462.5 776.6,391.3 776.6,248.8" fill="none" stroke="#2e2e2e"/>
+<text x="906.0" y="191.5" font-size="13" font-weight="400" fill="#6e737a" text-anchor="start">75</text>
+<polygon points="900.0,130.0 1064.5,225.0 1064.5,415.0 900.0,510.0 735.5,415.0 735.5,225.0" fill="none" stroke="#2e2e2e"/>
+<text x="906.0" y="144.0" font-size="13" font-weight="400" fill="#6e737a" text-anchor="start">100</text>
+<line x1="900.0" y1="320.0" x2="900.0" y2="130.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="900.0" y="104.6" font-size="15" font-weight="600" fill="#edf2f7" text-anchor="middle">NuRec</text>
+<line x1="900.0" y1="320.0" x2="1064.5" y2="225.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="1090.9" y="214.8" font-size="15" font-weight="600" fill="#edf2f7" text-anchor="start">nuPlan</text>
+<line x1="900.0" y1="320.0" x2="1064.5" y2="415.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="1090.9" y="435.2" font-size="15" font-weight="600" fill="#edf2f7" text-anchor="start">nuScenes</text>
+<line x1="900.0" y1="320.0" x2="900.0" y2="510.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="900.0" y="545.4" font-size="15" font-weight="600" fill="#edf2f7" text-anchor="middle">CARLA</text>
+<line x1="900.0" y1="320.0" x2="735.5" y2="415.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="709.1" y="435.2" font-size="15" font-weight="400" fill="#aab1b8" text-anchor="end" font-style="italic">AV2-Sensor</text>
+<line x1="900.0" y1="320.0" x2="735.5" y2="225.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="709.1" y="214.8" font-size="15" font-weight="400" fill="#aab1b8" text-anchor="end" font-style="italic">WOD-Perc.</text>
+<g class="p123-series" data-name="PAI-AV only">
+<polygon points="900.0,144.8 995.1,265.1 987.5,370.5 900.0,390.7 830.9,359.9 810.0,268.0" fill="#9aa3ad" fill-opacity="0.05" stroke="#9aa3ad" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="900.0" cy="144.8" r="4" fill="#9aa3ad"><title>PAI-AV only on NuRec: 92.2</title></circle>
+<circle cx="995.1" cy="265.1" r="4" fill="#9aa3ad"><title>PAI-AV only on nuPlan: 57.8</title></circle>
+<circle cx="987.5" cy="370.5" r="4" fill="#9aa3ad"><title>PAI-AV only on nuScenes: 53.2</title></circle>
+<circle cx="900.0" cy="390.7" r="4" fill="#9aa3ad"><title>PAI-AV only on CARLA: 37.2</title></circle>
+<circle cx="830.9" cy="359.9" r="4" fill="#9aa3ad"><title>PAI-AV only on AV2-Sensor: 42</title></circle>
+<circle cx="810.0" cy="268.0" r="4" fill="#9aa3ad"><title>PAI-AV only on WOD-Perc.: 54.7</title></circle>
+</g>
+<g class="p123-series is-off" data-name="+NuRec">
+<polygon points="900.0,144.4 1013.0,254.7 996.3,375.6 900.0,413.1 827.3,362.0 805.6,265.5" fill="#e8d35f" fill-opacity="0.05" stroke="#e8d35f" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="900.0" cy="144.4" r="4" fill="#e8d35f"><title>+NuRec on NuRec: 92.4</title></circle>
+<circle cx="1013.0" cy="254.7" r="4" fill="#e8d35f"><title>+NuRec on nuPlan: 68.7</title></circle>
+<circle cx="996.3" cy="375.6" r="4" fill="#e8d35f"><title>+NuRec on nuScenes: 58.5</title></circle>
+<circle cx="900.0" cy="413.1" r="4" fill="#e8d35f"><title>+NuRec on CARLA: 49</title></circle>
+<circle cx="827.3" cy="362.0" r="4" fill="#e8d35f"><title>+NuRec on AV2-Sensor: 44.2</title></circle>
+<circle cx="805.6" cy="265.5" r="4" fill="#e8d35f"><title>+NuRec on WOD-Perc.: 57.4</title></circle>
+</g>
+<g class="p123-series is-off" data-name="+nuPlan">
+<polygon points="900.0,144.4 1057.0,229.4 1044.8,403.6 900.0,433.2 790.6,383.2 756.7,237.3" fill="#b48ee8" fill-opacity="0.05" stroke="#b48ee8" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="900.0" cy="144.4" r="4" fill="#b48ee8"><title>+nuPlan on NuRec: 92.4</title></circle>
+<circle cx="1057.0" cy="229.4" r="4" fill="#b48ee8"><title>+nuPlan on nuPlan: 95.4</title></circle>
+<circle cx="1044.8" cy="403.6" r="4" fill="#b48ee8"><title>+nuPlan on nuScenes: 88</title></circle>
+<circle cx="900.0" cy="433.2" r="4" fill="#b48ee8"><title>+nuPlan on CARLA: 59.6</title></circle>
+<circle cx="790.6" cy="383.2" r="4" fill="#b48ee8"><title>+nuPlan on AV2-Sensor: 66.5</title></circle>
+<circle cx="756.7" cy="237.3" r="4" fill="#b48ee8"><title>+nuPlan on WOD-Perc.: 87.1</title></circle>
+</g>
+<g class="p123-series is-off" data-name="+nuScenes">
+<polygon points="900.0,144.8 1046.9,235.2 1042.5,402.3 900.0,431.5 792.2,382.2 758.5,238.3" fill="#5fa8e8" fill-opacity="0.05" stroke="#5fa8e8" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="900.0" cy="144.8" r="4" fill="#5fa8e8"><title>+nuScenes on NuRec: 92.2</title></circle>
+<circle cx="1046.9" cy="235.2" r="4" fill="#5fa8e8"><title>+nuScenes on nuPlan: 89.3</title></circle>
+<circle cx="1042.5" cy="402.3" r="4" fill="#5fa8e8"><title>+nuScenes on nuScenes: 86.6</title></circle>
+<circle cx="900.0" cy="431.5" r="4" fill="#5fa8e8"><title>+nuScenes on CARLA: 58.7</title></circle>
+<circle cx="792.2" cy="382.2" r="4" fill="#5fa8e8"><title>+nuScenes on AV2-Sensor: 65.5</title></circle>
+<circle cx="758.5" cy="238.3" r="4" fill="#5fa8e8"><title>+nuScenes on WOD-Perc.: 86</title></circle>
+</g>
+<g class="p123-series" data-name="+CARLA">
+<polygon points="900.0,145.6 1027.5,246.4 1017.8,388.0 900.0,440.8 801.4,376.9 786.8,254.6" fill="#e8645f" fill-opacity="0.05" stroke="#e8645f" stroke-width="2" stroke-linejoin="round"/>
+<circle cx="900.0" cy="145.6" r="4" fill="#e8645f"><title>+CARLA on NuRec: 91.8</title></circle>
+<circle cx="1027.5" cy="246.4" r="4" fill="#e8645f"><title>+CARLA on nuPlan: 77.5</title></circle>
+<circle cx="1017.8" cy="388.0" r="4" fill="#e8645f"><title>+CARLA on nuScenes: 71.6</title></circle>
+<circle cx="900.0" cy="440.8" r="4" fill="#e8645f"><title>+CARLA on CARLA: 63.6</title></circle>
+<circle cx="801.4" cy="376.9" r="4" fill="#e8645f"><title>+CARLA on AV2-Sensor: 59.9</title></circle>
+<circle cx="786.8" cy="254.6" r="4" fill="#e8645f"><title>+CARLA on WOD-Perc.: 68.8</title></circle>
+</g>
+<g class="p123-series" data-name="Mixture">
+<polygon points="900.0,146.9 1056.5,229.7 1047.3,405.0 900.0,441.8 786.6,385.5 759.0,238.6" fill="#ffbe27" fill-opacity="0.16" stroke="#ffbe27" stroke-width="3" stroke-dasharray="8 5" stroke-linejoin="round"/>
+<circle cx="900.0" cy="146.9" r="4" fill="#ffbe27"><title>Mixture on NuRec: 91.1</title></circle>
+<circle cx="1056.5" cy="229.7" r="4" fill="#ffbe27"><title>Mixture on nuPlan: 95.1</title></circle>
+<circle cx="1047.3" cy="405.0" r="4" fill="#ffbe27"><title>Mixture on nuScenes: 89.5</title></circle>
+<circle cx="900.0" cy="441.8" r="4" fill="#ffbe27"><title>Mixture on CARLA: 64.1</title></circle>
+<circle cx="786.6" cy="385.5" r="4" fill="#ffbe27"><title>Mixture on AV2-Sensor: 68.9</title></circle>
+<circle cx="759.0" cy="238.6" r="4" fill="#ffbe27"><title>Mixture on WOD-Perc.: 85.7</title></circle>
+</g>
+</svg>
+          <figcaption><strong>Figure 7.</strong> Open-loop PDM score (%) per evaluation dataset, mean of three seeds. All policies train on PAI-AV; a plus marks the dataset added to it, and Mixture adds all four. Select mixtures to compare them. No mixture trains on AV2-Sensor or WOD-Perception (italics).</figcaption>
+        </figure>
+      </section>
+
+      <section class="blog-body" aria-labelledby="conclusion-title">
+        <h2 id="conclusion-title">Conclusion</h2>
+        <p>We built 123D to resolve the data fragmentation in driving research, so that public datasets can be used together. This in turn opens up new directions that we are eager to explore:</p>
+        <ul class="p123-list">
+          <li><strong>Architectures and mixing:</strong> models that generalize across multi-modal sensor rigs, and principled mixtures of datasets during training.</li>
+          <li><strong>Curation and labeling:</strong> curating data with foundation models for reasoning and vision, and auto-labeling pipelines that complete missing modalities and align annotation guidelines.</li>
+          <li><strong>Coverage:</strong> more vehicle types and regions. Our vehicle recordings will become one more source.</li>
+        </ul>
+        <p>123D has been (and continues to be) a large effort by many researchers. If you're interested in getting involved, install it with <code>pip install py123d</code>, send us feedback, add a dataset with the guide in the <a href="https://kesai.eu/py123d/" target="_blank" rel="noopener">documentation</a>, or open an issue or a pull request on <a href="https://github.com/kesai-labs/py123d" target="_blank" rel="noopener">GitHub</a>.</p>
+      </section>
+
+      <div class="blog-body"><p class="section-eyebrow" style="margin-top: 2rem">Citation</p></div>
+      <div class="pub-bibtex-wrap" style="margin-top: 0.5rem">
+        <div class="pub-bibtex-modal-box" style="width: 100%">
+          <button class="pub-copy-btn" data-action="copy-bibtex">Copy</button>
+          <pre class="pub-bibtex-code">@article{<a href="https://arxiv.org/abs/2605.08084" target="_blank" rel="noopener">Dauner2026ARXIV</a>,
+  title={123D: Unifying Multi-Modal Autonomous Driving Data at Scale},
+  author={Dauner, Daniel and Nguyen, Long and Charraut, Valentin and Berle, Bastian and Li, Tianyu and Wang, Jiabao and Jing, Changhui and Igl, Maximilian and Caesar, Holger and Ivanovic, Boris and Liao, Yiyi and Geiger, Andreas and Chitta, Kashyap},
+  journal={arXiv preprint arXiv:2605.08084},
+  year={2026}
+}</pre>
+        </div>
+      </div>
+
+      <div class="blog-body"><p class="section-eyebrow" style="margin-top: 2rem">References</p></div>
+      <ol class="blog-references">
+        <li id="ref-yoo">J. Yoo, Z. Huang, K. Z. Luo, Z. Mai, Q. Wu, B. Hariharan, M. Campbell, W.-L. Chao. &ldquo;<a href="https://arxiv.org/abs/2610.08825" target="_blank" rel="noopener">Autonomous Driving Research Requires a Community-Driven Data Paradigm</a>.&rdquo; NeurIPS Position Paper Track, 2026.</li>
+        <li id="ref-lerobot">R. Cadene et al. &ldquo;<a href="https://github.com/huggingface/lerobot" target="_blank" rel="noopener">LeRobot: State-of-the-art Machine Learning for Real-World Robotics in PyTorch</a>.&rdquo; GitHub, 2024.</li>
+        <li id="ref-pi05">Physical Intelligence et al. &ldquo;<a href="https://arxiv.org/abs/2504.16054" target="_blank" rel="noopener">π<sub>0.5</sub>: a Vision-Language-Action Model with Open-World Generalization</a>.&rdquo; arXiv:2504.16054, 2025.</li>
+        <li id="ref-123d">D. Dauner, L. Nguyen, V. Charraut, B. Berle, T. Li, J. Wang, C. Jing, M. Igl, H. Caesar, B. Ivanovic, Y. Liao, A. Geiger, K. Chitta. &ldquo;<a href="https://arxiv.org/abs/2605.08084" target="_blank" rel="noopener">123D: Unifying Multi-Modal Autonomous Driving Data at Scale</a>.&rdquo; arXiv:2605.08084, 2026.</li>
+        <li id="ref-opengigaflow">V. Charraut, B. Jaeger, V. Bares, W. Doulazmi, P. Mandavilli, A. Gupta, R. Savorgnan, T. Buhet, A. Geiger, E. Vinitsky. &ldquo;<a href="https://github.com/OpenGigaflow/OpenGigaflow" target="_blank" rel="noopener">OpenGigaflow</a>.&rdquo; GitHub, 2026.</li>
+        <li id="ref-arrow">Apache Software Foundation. &ldquo;<a href="https://arrow.apache.org/" target="_blank" rel="noopener">Apache Arrow</a>.&rdquo;</li>
+        <li id="ref-iso8855">ISO 8855:2011. &ldquo;Road vehicles — Vehicle dynamics and road-holding ability — Vocabulary.&rdquo;</li>
+        <li id="ref-petr">Y. Liu, T. Wang, X. Zhang, J. Sun. &ldquo;PETR: Position Embedding Transformation for Multi-View 3D Object Detection.&rdquo; ECCV, 2022.</li>
+        <li id="ref-bevformer">Z. Li et al. &ldquo;BEVFormer: Learning Bird's-Eye-View Representation from Multi-Camera Images via Spatiotemporal Transformers.&rdquo; ECCV, 2022.</li>
+        <li id="ref-transfuser">K. Chitta, A. Prakash, B. Jaeger, Z. Yu, K. Renz, A. Geiger. &ldquo;TransFuser: Imitation with Transformer-Based Sensor Fusion for Autonomous Driving.&rdquo; IEEE TPAMI, 2023.</li>
+        <li id="ref-hugsim">H. Zhou, L. Lin, J. Wang, Y. Lu, D. Bai, B. Liu, Y. Wang, A. Geiger, Y. Liao. &ldquo;<a href="https://arxiv.org/abs/2412.01718" target="_blank" rel="noopener">HUGSIM: A Real-Time, Photo-Realistic and Closed-Loop Simulator for Autonomous Driving</a>.&rdquo; arXiv:2412.01718, 2024.</li>
+        <li id="ref-alpasim">NVIDIA. &ldquo;<a href="https://github.com/NVlabs/alpasim" target="_blank" rel="noopener">AlpaSim: A Modular, Lightweight, and Data-Driven Research Simulator for Autonomous Driving</a>.&rdquo; Software, 2025.</li>
+        <li id="ref-navsim">D. Dauner et al. &ldquo;NAVSIM: Data-Driven Non-Reactive Autonomous Vehicle Simulation and Benchmarking.&rdquo; NeurIPS, 2024.</li>
+      </ol>
+
+      <section class="blog-body" aria-labelledby="appendix">
+        <details class="blog-appendix">
+          <summary><h2 id="appendix">Appendix</h2></summary>
+        <h3 id="appendix-sources">Appendix A: Supported sources</h3>
+        <p><a href="#tab-sources">Table 1</a> lists the nine sources of our experiments, <a href="#tab-sources-more">Table 2</a> the seven further datasets that 123D converts.</p>
+        <figure class="p123-figure" id="tab-sources">
+          <div class="p123-table-wrap">
+            <table class="p123-table">
+              <thead><tr><th>Labels</th><th>Dataset</th><th class="num">Year</th><th class="num">Hours</th><th class="num">km</th><th class="num">Logs</th><th class="mid">Cameras (#/Hz)</th><th class="mid">Lidars (#/Hz)</th><th class="mid">3D boxes</th><th class="mid">Traffic lights</th><th class="mid">Map</th></tr></thead>
+              <tbody>
+                <tr><td rowspan="5">Manual</td><td><a href="https://www.nuscenes.org/" target="_blank" rel="noopener">nuScenes</a></td><td class="num">2020</td><td class="num">5.6</td><td class="num">100.9</td><td class="num">1,000</td><td class="mid">6 / 12</td><td class="mid">1 / 20</td><td class="mid">2 Hz</td><td class="mid">–</td><td class="mid">yes</td></tr>
+                <tr><td><a href="https://waymo.com/open/" target="_blank" rel="noopener">WOD-Perception</a></td><td class="num">2020</td><td class="num">6.4</td><td class="num">154.0</td><td class="num">1,150</td><td class="mid">5 / 10</td><td class="mid">5 / 10</td><td class="mid">10 Hz</td><td class="mid">–</td><td class="mid">yes</td></tr>
+                <tr><td><a href="https://www.argoverse.org/" target="_blank" rel="noopener">AV2-Sensor</a></td><td class="num">2021</td><td class="num">4.4</td><td class="num">87.5</td><td class="num">1,000</td><td class="mid">9 / 20</td><td class="mid">2 / 10</td><td class="mid">10 Hz</td><td class="mid">–</td><td class="mid">yes</td></tr>
+                <tr><td><a href="https://pandaset.org/" target="_blank" rel="noopener">PandaSet</a></td><td class="num">2021</td><td class="num">0.2</td><td class="num">8.3</td><td class="num">103</td><td class="mid">6 / 10</td><td class="mid">2 / 10</td><td class="mid">10 Hz</td><td class="mid">–</td><td class="mid">–</td></tr>
+                <tr><td><a href="https://www.cvlibs.net/datasets/kitti-360/" target="_blank" rel="noopener">KITTI-360</a></td><td class="num">2022</td><td class="num">2.7</td><td class="num">73.7</td><td class="num">9</td><td class="mid">4 / 10</td><td class="mid">1 / 10</td><td class="mid">10 Hz</td><td class="mid">–</td><td class="mid">yes</td></tr>
+                <tr><td rowspan="3">Auto</td><td><a href="https://waymo.com/open/" target="_blank" rel="noopener">WOD-Motion</a></td><td class="num">2021</td><td class="num">574.1</td><td class="num">10,323.5*</td><td class="num">103,354</td><td class="mid">–</td><td class="mid">–</td><td class="mid">10 Hz</td><td class="mid">10 Hz</td><td class="mid">yes</td></tr>
+                <tr><td><a href="https://www.nuscenes.org/nuplan" target="_blank" rel="noopener">nuPlan</a></td><td class="num">2024</td><td class="num">1,174.3</td><td class="num">17,808.6</td><td class="num">15,910</td><td class="mid">8 / 10†</td><td class="mid">5 / 20†</td><td class="mid">20 Hz</td><td class="mid">20 Hz</td><td class="mid">yes</td></tr>
+                <tr><td><a href="https://huggingface.co/datasets/nvidia/PhysicalAI-Autonomous-Vehicles" target="_blank" rel="noopener">PAI-AV</a></td><td class="num">2025</td><td class="num">1,707.0</td><td class="num">69,265.7</td><td class="num">307,332</td><td class="mid">7 / 30</td><td class="mid">1 / 10</td><td class="mid">10 Hz</td><td class="mid">–</td><td class="mid">NuRec</td></tr>
+                <tr><td>Synthetic</td><td><a href="https://github.com/kesai-labs/lead" target="_blank" rel="noopener">CARLA / L3AD</a></td><td class="num">2026</td><td class="num">7.3</td><td class="num">138.7</td><td class="num">789</td><td class="mid">6 / 10</td><td class="mid">2 / 10</td><td class="mid">10 Hz</td><td class="mid">10 Hz</td><td class="mid">yes</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <figcaption><strong>Table 1.</strong> Sources of the experiments, grouped by labeling method. *Computed from the non-overlapping 20 s training files. †Sensors released for a 120 h subset. PAI-AV includes NCore (6.3 h) and NuRec (12.2 h as reported in the paper, with HD maps and 3D reconstructions). The CARLA pipeline records any amount of further data; L3AD is the dataset we release.</figcaption>
+        </figure>
+        <figure class="p123-figure" id="tab-sources-more">
+          <div class="p123-table-wrap">
+            <table class="p123-table">
+              <thead><tr><th>Dataset</th><th class="num">Year</th><th>Scale converted by 123D</th><th>Sensors</th><th>Annotations</th></tr></thead>
+              <tbody>
+                <tr><td><a href="https://once-for-auto-driving.github.io/" target="_blank" rel="noopener">ONCE</a></td><td class="num">2021</td><td>labeled splits: 20 sequences, 4.6 h, 109.5 km</td><td>7 cameras, 1 lidar</td><td>3D boxes at 1 Hz, interpolated to 2 Hz</td></tr>
+                <tr><td><a href="https://arxiv.org/abs/2107.07455" target="_blank" rel="noopener">Shifts</a></td><td class="num">2021</td><td>461,815 scenes, 1,283 h</td><td>none</td><td>tracks at 5 Hz, vector maps, traffic lights for the past frames</td></tr>
+                <tr><td><a href="https://arxiv.org/abs/2403.09630" target="_blank" rel="noopener">OpenDV-YouTube</a></td><td class="num">2024</td><td>up to 2,139 videos, 1,747 h (videos still online)</td><td>1 front camera, uncalibrated</td><td>none</td></tr>
+                <tr><td><a href="https://arxiv.org/abs/2503.06983" target="_blank" rel="noopener">Griffin</a> (synthetic)</td><td class="num">2025</td><td>255 scenes of about 15 s</td><td>vehicle: 4 cameras, 1 lidar; drone: 5 cameras</td><td>3D boxes at 10 Hz, CARLA maps</td></tr>
+                <tr><td><a href="https://arxiv.org/abs/2606.02956" target="_blank" rel="noopener">KITScenes Multimodal</a></td><td class="num">2026</td><td>2,079 scenarios, 11.8 h, 339 km (release 2.0)</td><td>9 cameras, 7 lidars, 3 radars</td><td>Lanelet2 HD maps</td></tr>
+                <tr><td><a href="https://arxiv.org/abs/2605.31572" target="_blank" rel="noopener">nuReasoning</a></td><td class="num">2026</td><td>clips of 20 s (about 105 h in the full release)</td><td>8 cameras, merged lidar in some clips</td><td>3D boxes, HD maps, traffic lights, reasoning labels</td></tr>
+                <tr><td><a href="https://arxiv.org/abs/2603.02413" target="_blank" rel="noopener">TruckDrive</a></td><td class="num">2026</td><td>3,828 sequences of 15–25 s in the full release; the test split is skipped</td><td>cameras and 4 lidar streams (as read by 123D)</td><td>3D boxes up to 400 m, lane maps</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <figcaption><strong>Table 2.</strong> Further datasets in 123D, with the part that 123D converts. Scale from the dataset pages and papers. Licenses differ per dataset; see the dataset pages and the <a href="https://kesai.eu/py123d/" target="_blank" rel="noopener">documentation</a>.</figcaption>
+        </figure>
+
+        <h3 id="appendix-results">Appendix B: Full results</h3>
+        <h4 id="appendix-detection">3D object detection</h4>
+        <figure class="p123-figure" id="tab-detection">
+          <div class="p123-table-wrap">
+            <table class="p123-table">
+              <thead><tr><th>Model</th><th>Training data</th><th class="num">nuScenes</th><th class="num">AV2-Sens.</th><th class="num">WOD-Perc.</th><th class="num">nuPlan-mini</th><th class="num">CARLA</th><th class="num"><em>PandaSet</em></th><th class="num"><em>KITTI-360</em></th><th class="num"><em>PAI-AV-NCore</em></th></tr></thead>
+              <tbody>
+                <tr><td rowspan="7">PETR</td><td>nuScenes</td><td class="num"><b>0.574</b></td><td class="num">0.375</td><td class="num">0.237</td><td class="num">0.437</td><td class="num">0.335</td><td class="num">0.217</td><td class="num">0.191</td><td class="num">0.170</td></tr>
+                <tr><td>AV2-Sensor</td><td class="num">0.149</td><td class="num"><b>0.619</b></td><td class="num">0.298</td><td class="num">0.347</td><td class="num">0.149</td><td class="num">0.190</td><td class="num">0.190</td><td class="num">0.217</td></tr>
+                <tr><td>WOD-Perception</td><td class="num">0.099</td><td class="num">0.203</td><td class="num">0.409</td><td class="num">0.192</td><td class="num">0.140</td><td class="num">0.139</td><td class="num">0.110</td><td class="num">0.111</td></tr>
+                <tr><td>nuPlan-mini</td><td class="num">0.244</td><td class="num">0.393</td><td class="num">0.169</td><td class="num"><b>0.655</b></td><td class="num">0.240</td><td class="num">0.191</td><td class="num">0.174</td><td class="num">0.192</td></tr>
+                <tr><td>CARLA</td><td class="num">0.237</td><td class="num">0.277</td><td class="num">0.157</td><td class="num">0.233</td><td class="num"><b>0.665</b></td><td class="num">0.184</td><td class="num">0.180</td><td class="num">0.140</td></tr>
+                <tr><td>Mixture without CARLA</td><td class="num">0.513</td><td class="num">0.578</td><td class="num"><b>0.553</b></td><td class="num">0.638</td><td class="num">0.337</td><td class="num"><b>0.263</b></td><td class="num">0.220</td><td class="num">0.212</td></tr>
+                <tr class="is-ours"><td>Mixture</td><td class="num">0.463</td><td class="num">0.579</td><td class="num">0.538</td><td class="num">0.615</td><td class="num">0.536</td><td class="num">0.223</td><td class="num"><b>0.259</b></td><td class="num"><b>0.255</b></td></tr>
+                <tr><td rowspan="7">BEVFormer-S</td><td>nuScenes</td><td class="num">0.564</td><td class="num">0.369</td><td class="num">0.280</td><td class="num">0.421</td><td class="num">0.331</td><td class="num">0.278</td><td class="num">0.271</td><td class="num">0.222</td></tr>
+                <tr><td>AV2-Sensor</td><td class="num">0.238</td><td class="num"><b>0.627</b></td><td class="num">0.233</td><td class="num">0.460</td><td class="num">0.204</td><td class="num">0.241</td><td class="num">0.188</td><td class="num">0.232</td></tr>
+                <tr><td>WOD-Perception</td><td class="num">0.186</td><td class="num">0.299</td><td class="num">0.553</td><td class="num">0.300</td><td class="num">0.205</td><td class="num">0.172</td><td class="num">0.196</td><td class="num">0.149</td></tr>
+                <tr><td>nuPlan-mini</td><td class="num">0.305</td><td class="num">0.381</td><td class="num">0.233</td><td class="num">0.658</td><td class="num">0.232</td><td class="num">0.190</td><td class="num">0.282</td><td class="num">0.192</td></tr>
+                <tr><td>CARLA</td><td class="num">0.218</td><td class="num">0.269</td><td class="num">0.174</td><td class="num">0.282</td><td class="num"><b>0.571</b></td><td class="num">0.206</td><td class="num">0.195</td><td class="num">0.147</td></tr>
+                <tr><td>Mixture without CARLA</td><td class="num"><b>0.566</b></td><td class="num">0.583</td><td class="num"><b>0.572</b></td><td class="num"><b>0.659</b></td><td class="num">0.384</td><td class="num">0.339</td><td class="num">0.437</td><td class="num"><b>0.330</b></td></tr>
+                <tr class="is-ours"><td>Mixture</td><td class="num">0.553</td><td class="num">0.578</td><td class="num">0.559</td><td class="num">0.649</td><td class="num">0.562</td><td class="num"><b>0.346</b></td><td class="num"><b>0.454</b></td><td class="num">0.327</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <figcaption><strong>Table 3.</strong> Modified NDS without velocity and attribute errors (vehicle class) of every training set on every evaluation dataset, about 30k training frames each. Italics: never seen in training. Bold: best per model and column.</figcaption>
+        </figure>
+
+        <h4 id="appendix-rl">Reinforcement learning</h4>
+        <figure class="p123-figure" id="tab-rl">
+          <div class="p123-table-wrap">
+            <table class="p123-table">
+              <thead><tr><th>Training data</th><th class="num">Scenarios</th><th class="num">nuPlan</th><th class="num">WOD-Motion</th><th class="num">AV2-Sensor</th><th class="num"><em>CARLA</em></th></tr></thead>
+              <tbody>
+                <tr><td>nuPlan</td><td class="num">100k</td><td class="num">78.8</td><td class="num">82.7</td><td class="num">71.0</td><td class="num">46.3</td></tr>
+                <tr><td>WOD-Motion</td><td class="num">100k</td><td class="num">63.6</td><td class="num"><b>90.8</b></td><td class="num">18.5</td><td class="num">61.0</td></tr>
+                <tr><td>AV2-Sensor</td><td class="num">700</td><td class="num">45.4</td><td class="num">47.3</td><td class="num">68.0</td><td class="num">50.9</td></tr>
+                <tr><td>Mixture</td><td class="num">1k</td><td class="num">55.0</td><td class="num">73.4</td><td class="num">47.2</td><td class="num">14.9</td></tr>
+                <tr><td>Mixture</td><td class="num">10k</td><td class="num">78.2</td><td class="num">87.2</td><td class="num">71.0</td><td class="num">41.4</td></tr>
+                <tr class="is-ours"><td>Mixture</td><td class="num">100k</td><td class="num"><b>83.9</b></td><td class="num">90.6</td><td class="num"><b>79.3</b></td><td class="num"><b>64.8</b></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <figcaption><strong>Table 4.</strong> OpenGigaflow policies: success rate (%) in self-play on the validation splits and on random scenarios on the CARLA maps (never seen in training). AV2-Sensor has only 700 training scenarios. Collision and off-road rates are listed in the paper.</figcaption>
+        </figure>
+
+        <h4 id="appendix-e2e">End-to-end driving</h4>
+        <figure class="p123-figure" id="tab-closed-loop">
+          <div class="p123-table-wrap">
+            <table class="p123-table">
+              <thead><tr><th>Training data</th><th class="num">HUGSIM</th><th class="num">AlpaSim nuPlan</th><th class="num">AlpaSim NuRec</th></tr></thead>
+              <tbody>
+                <tr class="is-section"><td colspan="4">TransFuser-K1</td></tr>
+                <tr><td>PAI-AV only</td><td class="num">18 ± 3</td><td class="num">64.0 ± 0.8</td><td class="num">75.7 ± 0.7</td></tr>
+                <tr><td>+ NuRec</td><td class="num">21 ± 6</td><td class="num">64.9 ± 1.8</td><td class="num">70.3 ± 9.1</td></tr>
+                <tr><td>+ nuPlan</td><td class="num">34 ± 1</td><td class="num">89.1 ± 0.5</td><td class="num">71.4 ± 11.0</td></tr>
+                <tr><td>+ nuScenes</td><td class="num">30 ± 2</td><td class="num">79.2 ± 2.2</td><td class="num">74.0 ± 1.4</td></tr>
+                <tr><td>+ CARLA</td><td class="num">24 ± 1</td><td class="num">81.9 ± 0.2</td><td class="num">74.8 ± 2.8</td></tr>
+                <tr><td>Mixture without labels</td><td class="num">27 ± 1</td><td class="num">84.4 ± 0.6</td><td class="num">75.8 ± 0.3</td></tr>
+                <tr class="is-ours"><td>Mixture</td><td class="num">33 ± 1</td><td class="num">89.0 ± 0.5</td><td class="num">76.7 ± 1.2</td></tr>
+                <tr class="is-section"><td colspan="4">BEVFormer-K1</td></tr>
+                <tr><td>PAI-AV only</td><td class="num">4 ± 1</td><td class="num">32.7 ± 8.7</td><td class="num">74.6 ± 2.5</td></tr>
+                <tr><td>+ NuRec</td><td class="num">3 ± 0</td><td class="num">21.6 ± 13.1</td><td class="num">78.9 ± 5.3</td></tr>
+                <tr><td>+ nuPlan</td><td class="num">28 ± 1</td><td class="num">91.8 ± 2.2</td><td class="num">72.1 ± 11.8</td></tr>
+                <tr><td>+ nuScenes</td><td class="num">30 ± 3</td><td class="num">87.3 ± 1.4</td><td class="num">82.0 ± 3.3</td></tr>
+                <tr><td>+ CARLA</td><td class="num">20 ± 1</td><td class="num">81.0 ± 0.6</td><td class="num">79.9 ± 2.2</td></tr>
+                <tr><td>Mixture without labels</td><td class="num">22 ± 4</td><td class="num">91.4 ± 1.5</td><td class="num">76.9 ± 6.6</td></tr>
+                <tr class="is-ours"><td>Mixture</td><td class="num">27 ± 1</td><td class="num">92.0 ± 1.8</td><td class="num">73.9 ± 8.8</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <figcaption><strong>Table 5.</strong> Closed-loop scores (%), mean ± standard deviation over three seeds. HUGSIM HD-Score without route input on the 262 scenarios outside the nuScenes training split. AlpaSim with target points on 1,485 nuPlan navtest scenes and 441 NuRec validation scenes. Without labels: the four added datasets contribute trajectories only, without boxes and BEV segmentation.</figcaption>
+        </figure>
+        </details>
+      </section>
+    </article>
+  </main>
+
+  <footer id="site-footer"></footer>
+</body>
+</html>

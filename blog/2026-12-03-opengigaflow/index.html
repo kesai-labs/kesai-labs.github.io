@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Announcing OpenGigaflow</title>
+  <meta name="description" content="OpenGigaflow is an open-source self-play training framework for driving, with trained agents that are zero-shot near state of the art across planning benchmarks, trained entirely on synthetic data in CARLA maps.">
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="KE:SAI">
+  <meta property="og:url" content="https://kesai.eu/blog/2026-12-03-opengigaflow/">
+  <meta property="og:title" content="Announcing OpenGigaflow">
+  <meta property="og:description" content="OpenGigaflow is an open-source self-play training framework for driving, with trained agents that are zero-shot near state of the art across planning benchmarks, trained entirely on synthetic data in CARLA maps.">
+  <meta property="og:image" content="https://kesai.eu/blog/2026-12-03-opengigaflow/thumbnail.jpg">
+  <meta property="article:published_time" content="2026-12-03">
+  <meta property="article:modified_time" content="2026-12-11">
+  <meta property="article:section" content="Research">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Announcing OpenGigaflow">
+  <meta name="twitter:description" content="OpenGigaflow is an open-source self-play training framework for driving, with trained agents that are zero-shot near state of the art across planning benchmarks, trained entirely on synthetic data in CARLA maps.">
+  <meta name="twitter:image" content="https://kesai.eu/blog/2026-12-03-opengigaflow/thumbnail.jpg">
+  <link rel="icon" href="/assets/favicon.ico" type="image/x-icon">
+  <link rel="stylesheet" href="/assets/fonts/google/fonts.css">
+  <link rel="stylesheet" href="/site.css?v=blog-appendix-2">
+  <link rel="stylesheet" href="post.css?v=3">
+  <style>html{background:#0a0a0a}</style>
+  <script>document.documentElement.classList.add('blog-loading');</script>
+  <script src="/site.js" defer></script>
+  <script src="post.js?v=2" defer></script>
+</head>
+<body>
+  <header id="site-header"></header>
+
+  <main>
+    <article class="lp-section">
+      <div class="blog-post-top">
+        <a href="/blog/" class="blog-back">&larr; Back to Blog</a>
+        <div style="display:flex;flex-wrap:wrap;gap:1rem">
+          <a href="https://github.com/OpenGigaflow/OpenGigaflow" class="blog-back" target="_blank" rel="noopener">Code</a>
+          <a href="https://github.com/kesai-labs/self_play_cpp" class="blog-back" target="_blank" rel="noopener">Code (C++)</a>
+          <a href="https://opengigaflow.github.io/" class="blog-back" target="_blank" rel="noopener">Project Page</a>
+        </div>
+      </div>
+
+      <p class="section-eyebrow">Research &nbsp;&middot;&nbsp; <time datetime="2026-12-03">December 3, 2026</time> &nbsp;&middot;&nbsp; Updated <time datetime="2026-12-11">December 11, 2026</time></p>
+      <h1 class="section-title">Announcing OpenGigaflow</h1>
+
+      <div class="ogf-authors">
+        <div>Valentin Charraut<sup>1*</sup>, <a href="https://kait0.github.io/" target="_blank" rel="noopener">Bernhard Jaeger</a><sup>2*</sup>, Victor Bares<sup>1</sup>, Waël Doulazmi<sup>1</sup>, <a href="https://aditya-gupta26.github.io/" target="_blank" rel="noopener">Aditya Gupta</a><sup>3</sup>, <a href="https://riccardosavorgnan.github.io/" target="_blank" rel="noopener">Riccardo Savorgnan</a><sup>3</sup>, <a href="https://yvonne511.github.io/" target="_blank" rel="noopener">Yvonne Wu</a><sup>3</sup>, Pragnay Mandavilli<sup>3</sup>, Thibault Buhet<sup>1</sup>, <a href="https://www.cvlibs.net/" target="_blank" rel="noopener">Andreas Geiger</a><sup>2</sup>, <a href="https://www.eugenevinitsky.com/" target="_blank" rel="noopener">Eugene Vinitsky</a><sup>3</sup></div>
+        <div class="ogf-affil"><sup>1</sup><a href="https://www.valeo.com/" target="_blank" rel="noopener">Valeo</a> &nbsp;&middot;&nbsp; <sup>2</sup><a href="https://kesai.eu/">KE:SAI</a> &nbsp;&middot;&nbsp; <sup>3</sup><a href="https://emerge-lab.github.io/" target="_blank" rel="noopener">EMERGE lab at NYU</a> &nbsp;&middot;&nbsp; <sup>*</sup>equal contribution</div>
+      </div>
+
+      <div class="blog-body">
+        <p class="ogf-tldr"><strong>TLDR:</strong> We have built an open-source self-play training framework and a corresponding set of trained agents that are <strong>zero-shot near-SOTA across planning benchmarks</strong>. Our agents are <strong>trained entirely on synthetic data</strong> by driving in CARLA maps. Below, we report how our agents perform, describe the simulator and visualize their behavior. A new C++ and CUDA implementation, <a href="#cpp">OpenGigaflow C++</a>, trains the agents about 12x faster on 8 GPUs and in under a day on a single desktop GPU (RTX 5090).</p>
+
+        <figure class="ogf-figure" id="fig-teaser">
+          <video class="ogf-video" src="https://huggingface.co/datasets/kesai-labs/videos/resolve/main/opengigaflow_procedural_city.mp4" poster="teaser_poster.jpg" title="The OpenGigaflow policy driving in a procedurally generated city in CARLA" autoplay muted loop playsinline controls preload="metadata"></video>
+          <figcaption><strong>Figure 1.</strong> The OpenGigaflow policy driving zero-shot in a new, procedurally generated city in the CARLA simulator.</figcaption>
+        </figure>
+
+        <p>Autonomous-driving planners have traditionally been rule-based or trained by imitation learning<sup><a href="#ref-dauner2023" id="cite-dauner2023">[1]</a></sup>. While these approaches work well for regular driving, they struggle to generalize zero-shot to new scenarios<sup><a href="#ref-lead" id="cite-lead">[2]</a></sup>.</p>
+        <p>Last year, a team of Apple researchers demonstrated that <strong>large-scale self-play reinforcement learning, using just synthetic data</strong>, produces policies that generalize zero-shot to new scenarios. Their policy, GIGAFLOW<sup><a href="#ref-gigaflow" id="cite-gigaflow">[3]</a></sup>, achieved state-of-the-art zero-shot planning performance on the community’s standard planning benchmarks, offering a promising new direction to solve the long-tail scenarios that have plagued the field for over a decade.</p>
+        <p>While some industry teams were able to reproduce GIGAFLOW<sup><a href="#ref-terrazero" id="cite-terrazero">[4]</a></sup>, <strong>no one has released an open-source reproduction</strong> that matches GIGAFLOW zero-shot performance. Consequently, planning research has missed the virtuous cycle of open-source development that has accelerated fields like computer vision and language modeling. The prior open-source work that we build on (GPUDrive<sup><a href="#ref-gpudrive" id="cite-gpudrive">[5]</a></sup>, PufferDrive<sup><a href="#ref-pufferdrive" id="cite-pufferdrive">[6]</a></sup> and Distelzweig et al.<sup><a href="#ref-distelzweig" id="cite-distelzweig">[7]</a></sup>) laid the foundation, but lacked the scale and several critical features needed to reach the same zero-shot generalization.</p>
+        <p>After a year of collaborative work between <a href="https://kesai.eu/">KE:SAI</a>, <a href="https://www.valeo.com/" target="_blank" rel="noopener">Valeo</a> and the <a href="https://emerge-lab.github.io/" target="_blank" rel="noopener">EMERGE lab at NYU</a>, we are excited to announce <a href="https://github.com/OpenGigaflow/OpenGigaflow" target="_blank" rel="noopener">OpenGigaflow</a>. It closes this open-source gap and <strong>matches the original training recipe on one GPU instead of 8</strong>. OpenGigaflow is a set of environments, training code and pre-trained models that matches the benchmark performance of GIGAFLOW<sup><a href="#ref-gigaflow">[3]</a></sup>, TerraZero<sup><a href="#ref-terrazero">[4]</a></sup> and DriveZero<sup><a href="#ref-drivezero" id="cite-drivezero">[8]</a></sup>.</p>
+      </div>
+
+      <section class="blog-body" aria-labelledby="scale">
+        <h2 id="scale">Self-play at scale</h2>
+        <p>OpenGigaflow uses efficient C code and custom CUDA kernels to simulate and train on millions of steps of agent experience per second. Compared with other behavioral simulators, it appears to be <strong>the fastest open-source simulator</strong> and matches or exceeds the performance of closed-source simulators (<a href="#fig-throughput">Figure 2</a>). Our new C++ implementation, <a href="#cpp">OpenGigaflow C++</a>, reaches 41.3M agent steps per second on 8 RTX PRO 6000 Blackwell GPUs.</p>
+
+        <figure class="ogf-figure" id="fig-throughput">
+          <div class="ogf-fig-title">Agent Steps per Second</div>
+          <svg class="ogf-throughput" viewBox="0 0 1200 561" width="100%" role="img" aria-label="Agent steps per second of OpenGigaflow and other driving simulators" style="font-family: var(--font-sans), 'Space Grotesk', system-ui, sans-serif; display: block">
+<text x="380" y="36" font-size="20" font-weight="600" fill="#edf2f7" text-anchor="end">OpenGigaflow C++</text>
+<text x="380" y="59" font-size="16" fill="#6e737a" text-anchor="end">8× RTX PRO 6000 Blackwell</text>
+<rect x="400" y="22" width="680" height="30" rx="5" fill="#1c1c1c"/>
+<rect x="400" y="22" width="680.0" height="30" rx="5" fill="#ffbe27"><title>OpenGigaflow C++, 8× RTX PRO 6000 Blackwell: 41,300,000 agent steps per second</title></rect>
+<text x="1096" y="44" font-size="20" font-weight="600" fill="#ffbe27">41.3M</text>
+<text x="380" y="98" font-size="20" font-weight="600" fill="#edf2f7" text-anchor="end">OpenGigaflow</text>
+<text x="380" y="121" font-size="16" fill="#6e737a" text-anchor="end">8× RTX PRO 6000 Blackwell</text>
+<rect x="400" y="84" width="680" height="30" rx="5" fill="#1c1c1c"/>
+<rect x="400" y="84" width="172.9" height="30" rx="5" fill="#ffbe27"><title>OpenGigaflow, 8× RTX PRO 6000 Blackwell: 10,500,000 agent steps per second</title></rect>
+<text x="1096" y="106" font-size="20" font-weight="600" fill="#ffbe27">10.5M</text>
+<text x="380" y="160" font-size="20" font-weight="500" fill="#aab1b8" text-anchor="end">TerraZero</text>
+<text x="380" y="183" font-size="16" fill="#6e737a" text-anchor="end">8× server GPU</text>
+<rect x="400" y="146" width="680" height="30" rx="5" fill="#1c1c1c"/>
+<rect x="400" y="146" width="46.1" height="30" rx="5" fill="#8a8a8a"><title>TerraZero, 8× server GPU: 2,800,000 agent steps per second</title></rect>
+<text x="1096" y="168" font-size="20" font-weight="600" fill="#edf2f7">2.8M</text>
+<text x="380" y="222" font-size="20" font-weight="600" fill="#edf2f7" text-anchor="end">OpenGigaflow</text>
+<text x="380" y="245" font-size="16" fill="#6e737a" text-anchor="end">1× RTX PRO 6000 Blackwell</text>
+<rect x="400" y="208" width="680" height="30" rx="5" fill="#1c1c1c"/>
+<rect x="400" y="208" width="21.4" height="30" rx="5" fill="#ffbe27"><title>OpenGigaflow, 1× RTX PRO 6000 Blackwell: 1,300,000 agent steps per second</title></rect>
+<text x="1096" y="230" font-size="20" font-weight="600" fill="#ffbe27">1.3M</text>
+<text x="380" y="284" font-size="20" font-weight="500" fill="#aab1b8" text-anchor="end">GIGAFLOW</text>
+<text x="380" y="307" font-size="16" fill="#6e737a" text-anchor="end">8× A100</text>
+<rect x="400" y="270" width="680" height="30" rx="5" fill="#1c1c1c"/>
+<rect x="400" y="270" width="20.1" height="30" rx="5" fill="#8a8a8a"><title>GIGAFLOW, 8× A100: 1,220,000 agent steps per second</title></rect>
+<text x="1096" y="292" font-size="20" font-weight="600" fill="#edf2f7">1.2M</text>
+<text x="380" y="346" font-size="20" font-weight="500" fill="#aab1b8" text-anchor="end">PufferDrive</text>
+<text x="380" y="369" font-size="16" fill="#6e737a" text-anchor="end">1 server GPU · our predecessor</text>
+<rect x="400" y="332" width="680" height="30" rx="5" fill="#1c1c1c"/>
+<rect x="400" y="332" width="12.3" height="30" rx="5" fill="#8a8a8a"><title>PufferDrive, 1 server GPU · our predecessor: 745,000 agent steps per second</title></rect>
+<text x="1096" y="354" font-size="20" font-weight="600" fill="#edf2f7">745K</text>
+<text x="380" y="408" font-size="20" font-weight="500" fill="#aab1b8" text-anchor="end">Waymax</text>
+<text x="380" y="431" font-size="16" fill="#6e737a" text-anchor="end">1 server GPU</text>
+<rect x="400" y="394" width="680" height="30" rx="5" fill="#1c1c1c"/>
+<rect x="400" y="394" width="5.3" height="30" rx="5" fill="#8a8a8a"><title>Waymax, 1 server GPU: 319,000 agent steps per second</title></rect>
+<text x="1096" y="416" font-size="20" font-weight="600" fill="#edf2f7">319K</text>
+<text x="380" y="470" font-size="20" font-weight="500" fill="#aab1b8" text-anchor="end">GPUDrive</text>
+<text x="380" y="493" font-size="16" fill="#6e737a" text-anchor="end">1 server GPU</text>
+<rect x="400" y="456" width="680" height="30" rx="5" fill="#1c1c1c"/>
+<rect x="400" y="456" width="3.0" height="30" rx="5" fill="#8a8a8a"><title>GPUDrive, 1 server GPU: 22,000 agent steps per second</title></rect>
+<text x="1096" y="478" font-size="20" font-weight="600" fill="#edf2f7">22K</text>
+<text x="380" y="532" font-size="20" font-weight="500" fill="#aab1b8" text-anchor="end">Nocturne</text>
+<text x="380" y="555" font-size="16" fill="#6e737a" text-anchor="end">1 consumer GPU</text>
+<rect x="400" y="518" width="680" height="30" rx="5" fill="#1c1c1c"/>
+<rect x="400" y="518" width="3.0" height="30" rx="5" fill="#8a8a8a"><title>Nocturne, 1 consumer GPU: 2,000 agent steps per second</title></rect>
+<text x="1096" y="540" font-size="20" font-weight="600" fill="#edf2f7">2K</text>
+</svg>
+          <figcaption><strong>Figure 2.</strong> Throughput in agent steps per second. We note that each simulator is measured on different hardware, making direct comparison challenging. The OpenGigaflow rows are our own measurements, GIGAFLOW is from its paper<sup><a href="#ref-gigaflow">[3]</a></sup>, and the other rows are from the <a href="https://terra-applied.github.io/TerraZero/" target="_blank" rel="noopener">TerraZero project page</a>. PufferDrive is the codebase OpenGigaflow grew out of. OpenGigaflow C++ is our new implementation, described <a href="#cpp">below</a>.</figcaption>
+        </figure>
+
+        <p>Scaled to a trillion steps on KE:SAI’s RTX PRO 6000 compute cluster, our agents learn generalizable driving skills that transfer across benchmarks and set near-SOTA scores on every benchmark before any benchmark-specific fine-tuning. As a measure of the robustness of the OpenGigaflow agents, in the scenario below they drive for about 3 simulated years between infractions (a collision or leaving the road), or equivalently <strong>about 680,000 kilometers</strong>. This robustness comes despite relying on a tiny permutation-invariant neural network, with just <strong>3.8 million parameters</strong> and no memory.</p>
+        <p>The interactive replays below show randomly sampled rollouts of our policy, without any cherry-picking. These run in self-play mode, so every car is an instance of the same policy. Note the chaos of the scene. Our agents learn to navigate complex scenarios by training in exactly this environment.</p>
+
+        <figure class="ogf-figure" id="fig-rollouts">
+          <div class="ogf-fig-title">Self-Play Replays in the CARLA Towns</div>
+          <div class="ogf-controls" data-group="density" role="group" aria-label="Traffic density">
+            <button type="button" data-value="agents_50" aria-pressed="false">50 agents</button>
+            <button type="button" data-value="agents_150" aria-pressed="true">150 agents</button>
+          </div>
+          <div class="ogf-controls" data-group="town" role="group" aria-label="Town">
+            <button type="button" data-value="Town01" aria-pressed="false">Town 1</button>
+            <button type="button" data-value="Town02" aria-pressed="false">Town 2</button>
+            <button type="button" data-value="Town03" aria-pressed="false">Town 3</button>
+            <button type="button" data-value="Town04" aria-pressed="false">Town 4</button>
+            <button type="button" data-value="Town05" aria-pressed="false">Town 5</button>
+            <button type="button" data-value="Town06" aria-pressed="false">Town 6</button>
+            <button type="button" data-value="Town07" aria-pressed="false">Town 7</button>
+            <button type="button" data-value="Town10HD" aria-pressed="true">Town 10</button>
+          </div>
+          <div class="ogf-replay">
+            <div class="ogf-replay-load" role="status"><span>Loading interactive replay…</span><small class="ogf-replay-size"></small></div>
+            <iframe title="Interactive policy rollout" hidden></iframe>
+          </div>
+          <ul class="ogf-legend" aria-label="Legend">
+            <li><span class="ogf-swatch is-followed"></span>Followed car</li>
+            <li><span class="ogf-swatch is-car"></span>Other cars</li>
+            <li><span class="ogf-swatch is-goal"></span>The followed car’s next goals</li>
+            <li><span class="ogf-swatch is-light"></span>Stop lines, colored by their traffic light</li>
+            <li><span class="ogf-swatch is-edge"></span>Road edges</li>
+          </ul>
+          <figcaption><strong>Figure 3.</strong> Two minutes of self-play in each of the 8 CARLA towns, following a random car and its goals. Scroll to zoom, right-drag to orbit, and press Esc to stop following, then click another car to follow it. <a class="ogf-replay-open" href="https://opengigaflow.github.io/rollouts/agents_150/Town10HD.html?v=5" target="_blank" rel="noopener">Open full screen</a></figcaption>
+        </figure>
+
+      </section>
+
+      <section class="blog-body" aria-labelledby="results">
+        <h2 id="results">Results</h2>
+        <p>Going hundreds of thousands of kilometers between infractions is exciting, but the replays above are self-play results: the agents play against the agents they were trained with, on in-distribution maps. They don’t reflect generalization to unseen agent behaviors or unseen maps. To demonstrate the generalization capabilities of our agents, <strong>we evaluate them zero-shot on standard benchmarks</strong>, where they perform near the state-of-the-art policies specifically trained for these benchmarks (<a href="#tab-results">Table 1</a>).</p>
+
+        <figure class="ogf-figure" id="tab-results">
+          <div class="ogf-table-wrap">
+            <table class="ogf-table">
+              <thead>
+                <tr><th rowspan="2">Method</th><th rowspan="2">Type</th><th rowspan="2" class="mid">Zero-shot</th><th rowspan="2" class="mid">Open</th><th colspan="2" class="group">nuPlan Val14 (CLS)</th><th colspan="2" class="group">CARLA longest6 (DS)</th></tr>
+                <tr><th class="num">reactive</th><th class="num">non-reactive</th><th class="num">v1</th><th class="num">v2</th></tr>
+              </thead>
+              <tbody>
+                <tr class="is-ours"><td>OpenGigaflow 1.0.0</td><td>RL</td><td class="mid">✓</td><td class="mid">✓</td><td class="num">91.8</td><td class="num">87.5</td><td class="num">90 ± 4</td><td class="num">61 ± 5</td></tr>
+                <tr><td>GIGAFLOW</td><td>RL</td><td class="mid">✓</td><td class="mid">✗</td><td class="num">93.8</td><td class="num">–</td><td class="num">92 ± 2</td><td class="num">–</td></tr>
+                <tr><td>TerraZero</td><td>RL</td><td class="mid">✗</td><td class="mid">✗</td><td class="num">94.2</td><td class="num">–</td><td class="num">–</td><td class="num">–</td></tr>
+                <tr><td>CaRL</td><td>RL</td><td class="mid">✗</td><td class="mid">✓</td><td class="num">93.1</td><td class="num">93.9</td><td class="num">–</td><td class="num">64 ± 2</td></tr>
+                <tr><td>PDM-Closed</td><td>Rule</td><td class="mid">✗</td><td class="mid">✓</td><td class="num">92.1</td><td class="num">92.8</td><td class="num">–</td><td class="num">–</td></tr>
+                <tr><td>Diffusion Planner</td><td>IL</td><td class="mid">✗</td><td class="mid">✓</td><td class="num">82.7</td><td class="num">89.6</td><td class="num">–</td><td class="num">–</td></tr>
+                <tr><td>PlanTF</td><td>IL</td><td class="mid">✗</td><td class="mid">✓</td><td class="num">76.1</td><td class="num">84.6</td><td class="num">–</td><td class="num">–</td></tr>
+                <tr><td>PlanT</td><td>IL</td><td class="mid">✗</td><td class="mid">✓</td><td class="num">–</td><td class="num">–</td><td class="num">81 ± 7</td><td class="num">62 ± 2</td></tr>
+                <tr><td>TF++ Expert</td><td>Rule</td><td class="mid">✗</td><td class="mid">✓</td><td class="num">–</td><td class="num">–</td><td class="num">83 ± 1</td><td class="num">–</td></tr>
+                <tr><td>TransFuser Expert</td><td>Rule</td><td class="mid">✗</td><td class="mid">✓</td><td class="num">–</td><td class="num">–</td><td class="num">77 ± 2</td><td class="num">–</td></tr>
+                <tr><td>PDM-Lite</td><td>Rule</td><td class="mid">✗</td><td class="mid">✓</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">73</td></tr>
+                <tr><td>Roach</td><td>RL</td><td class="mid">✗</td><td class="mid">✓</td><td class="num">–</td><td class="num">–</td><td class="num">–</td><td class="num">22 ± 14</td></tr>
+              </tbody>
+            </table>
+          </div>
+          <figcaption><strong>Table 1.</strong> Zero-shot results on nuPlan Val14 and CARLA longest6. OpenGigaflow numbers are the mean over 3 training seeds. CLS is the nuPlan closed-loop score and DS the CARLA driving score; a dash means no reported result. The CaRL nuPlan entries are tuned for nuPlan.</figcaption>
+        </figure>
+
+        <p>Agents that also train on recorded drives from nuPlan reach higher nuPlan scores, but these scores are not zero-shot (<a href="#fig-mixed">Figure 9</a>).</p>
+
+        <p>To demonstrate the capabilities of our policy beyond numbers, we construct some challenging, rare, tail-like scenarios (<a href="#vid-scenarios">Video 1</a>).</p>
+        <figure class="ogf-figure ogf-gallery" id="vid-scenarios">
+          <div class="ogf-controls" role="group" aria-label="Scenario">
+            <button type="button" aria-pressed="true" data-src="videos/scenarios/stale_highway_bottleneck_town04.mp4?v=3" title="Part of the highway is closed">Highway bottleneck</button>
+            <button type="button" aria-pressed="false" data-src="videos/scenarios/ped_dart_town01.mp4?v=3" title="A pedestrian steps into the road">Pedestrian darts out</button>
+            <button type="button" aria-pressed="false" data-src="videos/scenarios/ebrake_cutin_town06.mp4?v=2" title="A car cuts in, then brakes hard">Cut-in and brake</button>
+            <button type="button" aria-pressed="false" data-src="videos/scenarios/ebrake_lead_tight_town06.mp4?v=2" title="Close following, sudden stop">Lead car slams brakes</button>
+            <button type="button" aria-pressed="false" data-src="videos/scenarios/reverse_unpark_traffic_town01.mp4" title="Waits for passing traffic to clear">Leaving a parking spot</button>
+          </div>
+          <video class="ogf-video" muted loop playsinline controls preload="none"></video>
+          <figcaption><strong>Video 1.</strong> Rare scenarios constructed in the CARLA towns. Select a scenario.</figcaption>
+        </figure>
+
+        <p>The following videos show a 3D rendering of the towns with the policy navigating a series of highly chaotic scenes created in CARLA towns, with a physical wheel mirroring the actions (<a href="#vid-wheel">Video 2</a>).</p>
+        <figure class="ogf-figure ogf-gallery" id="vid-wheel">
+          <div class="ogf-controls" role="group" aria-label="Town">
+            <button type="button" aria-pressed="true" data-src="videos/wheel/town01.mp4" title="Parked cars force it into the oncoming lane">Town 1</button>
+            <button type="button" aria-pressed="false" data-src="videos/wheel/town04.mp4" title="A highway narrowing from four lanes to one">Town 4</button>
+            <button type="button" aria-pressed="false" data-src="videos/wheel/town10.mp4" title="Downtown, traffic lights disabled">Town 10</button>
+          </div>
+          <video class="ogf-video" muted loop playsinline controls preload="none"></video>
+          <figcaption><strong>Video 2.</strong> 3D renderings of the CARLA towns, with a physical steering wheel mirroring the actions of the policy. Town 1: parked cars force it into the oncoming lane. Town 4: a highway narrowing from four lanes to one. Town 10: downtown, with traffic lights disabled.</figcaption>
+        </figure>
+
+        <p>Finally, we show our policy driving in real-world scenarios from nuPlan (<a href="#vid-nuplan">Video 3</a>).</p>
+        <figure class="ogf-figure ogf-gallery" id="vid-nuplan">
+          <div class="ogf-controls" role="group" aria-label="nuPlan scenario">
+            <button type="button" aria-pressed="true" data-src="videos/nuplan/red_light_queue.mp4" title="Turning in heavy traffic">Multi-lane turn</button>
+            <button type="button" aria-pressed="false" data-src="videos/nuplan/crowded_intersection.mp4" title="Many road users crossing">Crowded intersection</button>
+            <button type="button" aria-pressed="false" data-src="videos/nuplan/signal_crossing.mp4" title="Waits for green, then crosses">Signalised crossing</button>
+            <button type="button" aria-pressed="false" data-src="videos/nuplan/pickup_dropoff.mp4" title="Pedestrians beside the road">Pickup and drop-off area</button>
+            <button type="button" aria-pressed="false" data-src="videos/nuplan/pickup_dropoff_traffic.mp4" title="Dense multi-lane traffic">Lane change in dense traffic</button>
+            <button type="button" aria-pressed="false" data-src="videos/nuplan/queue_at_light.mp4" title="Surrounded by other vehicles">Queue at a red light</button>
+            <button type="button" aria-pressed="false" data-src="videos/nuplan/intersection_brake.mp4" title="Yields to crossing traffic">Hard brake in an intersection</button>
+            <button type="button" aria-pressed="false" data-src="videos/nuplan/right_turn_yield.mp4" title="Brakes for a crossing car">Right turn into traffic</button>
+            <button type="button" aria-pressed="false" data-src="videos/nuplan/pedestrian_stop.mp4" title="Brakes hard after a turn">Stops for a pedestrian</button>
+          </div>
+          <video class="ogf-video" muted loop playsinline controls preload="none"></video>
+          <figcaption><strong>Video 3.</strong> The policy driving in real-world scenarios from nuPlan. Select a scenario.</figcaption>
+        </figure>
+
+      </section>
+
+      <section class="blog-body" aria-labelledby="cpp">
+        <h2 id="cpp">OpenGigaflow C++</h2>
+        <p><strong>Update, December 11, 2026.</strong> Since the release, we have rewritten the training code of OpenGigaflow in C++ and CUDA. The new code, <a href="https://github.com/kesai-labs/self_play_cpp" target="_blank" rel="noopener">OpenGigaflow C++</a><sup><a href="#ref-cpp" id="cite-cpp">[12]</a></sup>, runs no Python during training. The simulator is written in C. The rollout, the networks, the PPO update and the optimizer are C++ and CUDA kernels. The CUDA kernels compute the gradients directly, without a deep learning library such as PyTorch. On an 8-GPU RTX PRO 6000 Blackwell node, OpenGigaflow C++ reproduces a model with the same or similar performance as OpenGigaflow <strong>in 2 hours and 13 minutes instead of 25.5 hours, about 12x faster</strong>. Compared with the training time reported for GIGAFLOW<sup><a href="#ref-gigaflow">[3]</a></sup>, under 10 days on 8 A100 GPUs, it is about 100x faster. Importantly, for the first time it becomes possible to train a state-of-the-art self-play driving policy <strong>on a consumer gaming PC with an RTX 5090 GPU in under 24 hours</strong> (<a href="#fig-time">Figure 4</a>).</p>
+
+        <figure class="ogf-figure" id="fig-time">
+          <div class="ogf-fig-title">Time to Train One Model</div>
+          <svg class="ogf-time" viewBox="0 0 1200 334" width="100%" role="img" aria-label="Time to train one model: GIGAFLOW under 10 days, OpenGigaflow 25 h 30 min, OpenGigaflow C++ 22 h 34 min on one RTX 5090 and 2 h 13 min on 8 RTX PRO 6000" style="font-family: var(--font-sans), 'Space Grotesk', system-ui, sans-serif; display: block">
+<line x1="390.0" y1="16.0" x2="390.0" y2="300.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="390.0" y="326.0" font-size="17" font-weight="400" fill="#6e737a" text-anchor="middle">1 h</text>
+<line x1="515.2" y1="16.0" x2="515.2" y2="300.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="515.2" y="326.0" font-size="17" font-weight="400" fill="#6e737a" text-anchor="middle">3 h</text>
+<line x1="652.4" y1="16.0" x2="652.4" y2="300.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="652.4" y="326.0" font-size="17" font-weight="400" fill="#6e737a" text-anchor="middle">10 h</text>
+<line x1="752.2" y1="16.0" x2="752.2" y2="300.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="752.2" y="326.0" font-size="17" font-weight="400" fill="#6e737a" text-anchor="middle">1 day</text>
+<line x1="877.4" y1="16.0" x2="877.4" y2="300.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="877.4" y="326.0" font-size="17" font-weight="400" fill="#6e737a" text-anchor="middle">3 days</text>
+<line x1="1014.6" y1="16.0" x2="1014.6" y2="300.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="1014.6" y="326.0" font-size="17" font-weight="400" fill="#6e737a" text-anchor="middle">10 days</text>
+<text x="370.0" y="48.0" font-size="20" font-weight="500" fill="#aab1b8" text-anchor="end">GIGAFLOW</text>
+<text x="370.0" y="71.0" font-size="16" font-weight="400" fill="#6e737a" text-anchor="end">8× A100</text>
+<rect x="390" y="34" width="624.6" height="32" rx="5" fill="#8a8a8a"><title>GIGAFLOW, 8× A100: under 10 days</title></rect>
+<text x="1028.6" y="57.0" font-size="20" font-weight="600" fill="#edf2f7" text-anchor="start">under 10 days</text>
+<text x="370.0" y="120.0" font-size="20" font-weight="500" fill="#aab1b8" text-anchor="end">OpenGigaflow</text>
+<text x="370.0" y="143.0" font-size="16" font-weight="400" fill="#6e737a" text-anchor="end">8× RTX PRO 6000</text>
+<rect x="390" y="106" width="369.1" height="32" rx="5" fill="#8a8a8a"><title>OpenGigaflow, 8× RTX PRO 6000: 25 h 30 min</title></rect>
+<text x="773.1" y="129.0" font-size="20" font-weight="600" fill="#edf2f7" text-anchor="start">25 h 30 min</text>
+<text x="907.1" y="129.0" font-size="19" font-weight="500" fill="#aab1b8" text-anchor="start">(9x faster than GIGAFLOW)</text>
+<text x="370.0" y="192.0" font-size="20" font-weight="600" fill="#edf2f7" text-anchor="end">OpenGigaflow C++</text>
+<text x="370.0" y="215.0" font-size="16" font-weight="400" fill="#6e737a" text-anchor="end">1× RTX 5090 desktop computer</text>
+<rect x="390" y="178" width="355.2" height="32" rx="5" fill="#ffbe27"><title>OpenGigaflow C++, 1× RTX 5090 desktop computer: 22 h 34 min</title></rect>
+<text x="759.2" y="201.0" font-size="20" font-weight="600" fill="#ffbe27" text-anchor="start">22 h 34 min</text>
+<text x="370.0" y="264.0" font-size="20" font-weight="600" fill="#edf2f7" text-anchor="end">OpenGigaflow C++</text>
+<text x="370.0" y="287.0" font-size="16" font-weight="400" fill="#6e737a" text-anchor="end">8× RTX PRO 6000</text>
+<rect x="390" y="250" width="90.7" height="32" rx="5" fill="#ffbe27"><title>OpenGigaflow C++, 8× RTX PRO 6000: 2 h 13 min</title></rect>
+<text x="494.7" y="273.0" font-size="20" font-weight="600" fill="#ffbe27" text-anchor="start">2 h 13 min</text>
+<text x="610.7" y="273.0" font-size="19" font-weight="500" fill="#ffbe27" text-anchor="start">(100x faster than GIGAFLOW)</text>
+</svg>
+          <figcaption><strong>Figure 4.</strong> Logarithmic axis. GIGAFLOW as reported in its paper<sup><a href="#ref-gigaflow">[3]</a></sup>; the RTX 5090 desktop computer has a Ryzen 9 9950X CPU.</figcaption>
+        </figure>
+
+        <p>The <strong>rewrite</strong> alone, without any change to the model or the training, raises throughput from 10.5M to 14.4M agent steps per second at the same return (<a href="#fig-rewrite">Figure 5</a>). Further changes raise it to 41.3M, about 4x the throughput of the Python trainer (<a href="#fig-ladder">Figure 6</a>). These changes include:</p>
+        <ul class="ogf-list">
+          <li><strong>ReLU and RMSNorm</strong> instead of GELU and LayerNorm increase throughput by 10%, at 4% lower return</li>
+          <li>Computing the output heads in <strong>bf16</strong> increases throughput by 6%</li>
+          <li>Sharing <strong>one backbone</strong> between actor and critic halves the computation per step and increases throughput by 37%</li>
+          <li>Matrix products on the <strong>FP8 tensor cores</strong> of the Blackwell GPUs increase throughput by 15%</li>
+          <li><strong>Faster kernels and simulator code</strong> increase throughput by 55%</li>
+        </ul>
+
+        <figure class="ogf-figure" id="fig-rewrite">
+          <div class="ogf-fig-title">OpenGigaflow rewrite in C++ and CUDA</div>
+          <svg class="ogf-rewrite" viewBox="0 0 1200 276" width="100%" role="img" aria-label="Languages of the training code before the rewrite (Python 57.5%, C 34.4%) and after (C++ 59.5%, C 16.7%, Python 8.5%, CUDA 7.7%); throughput 10.5M to 14.4M agent steps per second; return 5.90 to 5.91" style="font-family: var(--font-sans), 'Space Grotesk', system-ui, sans-serif; display: block">
+<text x="110.0" y="60.0" font-size="20" font-weight="600" fill="#edf2f7" text-anchor="end">Before</text>
+<rect x="130.0" y="40" width="320.0" height="30" fill="#3572A5"><title>Python: 57.5%</title></rect>
+<rect x="452.0" y="40" width="190.6" height="30" fill="#555555"><title>C: 34.4%</title></rect>
+<rect x="644.6" y="40" width="39.4" height="30" fill="#89e051"><title>Shell: 7.4%</title></rect>
+<rect x="686.1" y="40" width="1.9" height="30" fill="#3a3a3a"><title>other: 0.7%</title></rect>
+<circle cx="136" cy="96" r="6" fill="#3572A5"/>
+<text x="148.0" y="102.0" font-size="17" font-weight="400" fill="#aab1b8" text-anchor="start">Python 57.5%</text>
+<circle cx="276" cy="96" r="6" fill="#555555"/>
+<text x="288.0" y="102.0" font-size="17" font-weight="400" fill="#aab1b8" text-anchor="start">C 34.4%</text>
+<circle cx="416" cy="96" r="6" fill="#89e051"/>
+<text x="428.0" y="102.0" font-size="17" font-weight="400" fill="#aab1b8" text-anchor="start">Shell 7.4%</text>
+<circle cx="556" cy="96" r="6" fill="#3a3a3a"/>
+<text x="568.0" y="102.0" font-size="17" font-weight="400" fill="#aab1b8" text-anchor="start">other 0.7%</text>
+<text x="110.0" y="200.0" font-size="20" font-weight="600" fill="#edf2f7" text-anchor="end">After</text>
+<rect x="130.0" y="180" width="331.2" height="30" fill="#f34b7d"><title>C++: 59.5%</title></rect>
+<rect x="463.2" y="180" width="91.5" height="30" fill="#555555"><title>C: 16.7%</title></rect>
+<rect x="556.7" y="180" width="45.6" height="30" fill="#3572A5"><title>Python: 8.5%</title></rect>
+<rect x="604.3" y="180" width="41.1" height="30" fill="#3A4E3A"><title>CUDA: 7.7%</title></rect>
+<rect x="647.4" y="180" width="19.3" height="30" fill="#89e051"><title>Shell: 3.8%</title></rect>
+<rect x="668.7" y="180" width="14.8" height="30" fill="#e34c26"><title>HTML: 3.0%</title></rect>
+<rect x="685.5" y="180" width="2.5" height="30" fill="#DA3434"><title>CMake: 0.8%</title></rect>
+<circle cx="136" cy="236" r="6" fill="#f34b7d"/>
+<text x="148.0" y="242.0" font-size="17" font-weight="400" fill="#aab1b8" text-anchor="start">C++ 59.5%</text>
+<circle cx="276" cy="236" r="6" fill="#555555"/>
+<text x="288.0" y="242.0" font-size="17" font-weight="400" fill="#aab1b8" text-anchor="start">C 16.7%</text>
+<circle cx="416" cy="236" r="6" fill="#3572A5"/>
+<text x="428.0" y="242.0" font-size="17" font-weight="400" fill="#aab1b8" text-anchor="start">Python 8.5%</text>
+<circle cx="556" cy="236" r="6" fill="#3A4E3A"/>
+<text x="568.0" y="242.0" font-size="17" font-weight="400" fill="#aab1b8" text-anchor="start">CUDA 7.7%</text>
+<circle cx="136" cy="264" r="6" fill="#89e051"/>
+<text x="148.0" y="270.0" font-size="17" font-weight="400" fill="#aab1b8" text-anchor="start">Shell 3.8%</text>
+<circle cx="276" cy="264" r="6" fill="#e34c26"/>
+<text x="288.0" y="270.0" font-size="17" font-weight="400" fill="#aab1b8" text-anchor="start">HTML 3.0%</text>
+<circle cx="416" cy="264" r="6" fill="#DA3434"/>
+<text x="428.0" y="270.0" font-size="17" font-weight="400" fill="#aab1b8" text-anchor="start">CMake 0.8%</text>
+<text x="780.0" y="50.0" font-size="19" font-weight="500" fill="#aab1b8" text-anchor="start">Agent steps per second</text>
+<text x="780.0" y="100.0" font-size="34" font-weight="600" fill="#edf2f7" text-anchor="start">10.5M</text>
+<path d="M902 88 H952 m-10 -8 l10 8 l-10 8" fill="none" stroke="#6e737a" stroke-width="2.5"/>
+<text x="970.0" y="100.0" font-size="34" font-weight="600" fill="#ffbe27" text-anchor="start">14.4M</text>
+<text x="1090.0" y="100.0" font-size="19" font-weight="400" fill="#aab1b8" text-anchor="start">×1.37</text>
+<text x="780.0" y="190.0" font-size="19" font-weight="500" fill="#aab1b8" text-anchor="start">Final return</text>
+<text x="780.0" y="240.0" font-size="34" font-weight="600" fill="#edf2f7" text-anchor="start">5.90</text>
+<path d="M902 228 H952 m-10 -8 l10 8 l-10 8" fill="none" stroke="#6e737a" stroke-width="2.5"/>
+<text x="970.0" y="240.0" font-size="34" font-weight="600" fill="#ffbe27" text-anchor="start">5.91</text>
+<text x="1090.0" y="240.0" font-size="19" font-weight="400" fill="#aab1b8" text-anchor="start">unchanged</text>
+</svg>
+          <figcaption><strong>Figure 5.</strong> Languages as counted by GitHub for the whole repository. After the rewrite, Python is only used for evaluation scripts and tooling.</figcaption>
+        </figure>
+
+        <p>The second source of the speed-up is <strong>sample efficiency</strong>. With an optimizer that combines Muon<sup><a href="#ref-muon" id="cite-muon">[13]</a></sup> with AdamW, and a learning-rate schedule that ends at 300B samples, the agents need only 300B samples (3.3x fewer) to reach the return that AdamW reaches after 1T samples (<a href="#fig-muon">Figure 7</a>). Trained on the same 1T samples, Muon reaches a 10% higher return than AdamW. Together, the higher throughput and the smaller number of samples shorten the training from 25.5 hours to 2 hours and 13 minutes.</p>
+
+        <figure class="ogf-figure" id="fig-ladder">
+          <div class="ogf-fig-title">OpenGigaflow C++ Speedup</div>
+          <svg class="ogf-ladder" viewBox="0 0 1200 608" width="100%" role="img" aria-label="Training time after each change, from 25 h 30 min for the Python trainer to 2 h 13 min with all changes and Muon, about 12x" style="font-family: var(--font-sans), 'Space Grotesk', system-ui, sans-serif; display: block">
+<text x="380.0" y="26.0" font-size="17" font-weight="500" fill="#6e737a" text-anchor="start">Training time</text>
+<text x="1020.0" y="26.0" font-size="17" font-weight="500" fill="#6e737a" text-anchor="middle">step</text>
+<text x="1140.0" y="26.0" font-size="17" font-weight="500" fill="#6e737a" text-anchor="middle">agent steps/s</text>
+<text x="362.0" y="80.0" font-size="19" font-weight="400" fill="#edf2f7" text-anchor="end">OpenGigaflow (Python)</text>
+<rect x="380" y="60" width="549.2" height="30" rx="5" fill="#5a5a5a"><title>OpenGigaflow (Python): 25 h 30 min</title></rect>
+<text x="941.2" y="81.0" font-size="18" font-weight="600" fill="#edf2f7" text-anchor="start">25 h 30 min</text>
+<text x="1140.0" y="81.0" font-size="18" font-weight="400" fill="#aab1b8" text-anchor="middle">10.5M</text>
+<text x="362.0" y="144.0" font-size="19" font-weight="400" fill="#aab1b8" text-anchor="end">Rewrite in C++ and CUDA</text>
+<rect x="380" y="124" width="416.4" height="30" rx="5" fill="#8a8a8a"><title>Rewrite in C++ and CUDA: 19 h 20 min</title></rect>
+<text x="808.4" y="145.0" font-size="18" font-weight="600" fill="#edf2f7" text-anchor="start">19 h 20 min</text>
+<text x="1020.0" y="145.0" font-size="19" font-weight="600" fill="#edf2f7" text-anchor="middle">×1.32</text>
+<text x="1140.0" y="145.0" font-size="18" font-weight="400" fill="#aab1b8" text-anchor="middle">14.4M</text>
+<text x="362.0" y="208.0" font-size="19" font-weight="400" fill="#aab1b8" text-anchor="end">ReLU and RMSNorm</text>
+<rect x="380" y="188" width="376.9" height="30" rx="5" fill="#8a8a8a"><title>ReLU and RMSNorm: 17 h 30 min</title></rect>
+<text x="768.9" y="209.0" font-size="18" font-weight="600" fill="#edf2f7" text-anchor="start">17 h 30 min</text>
+<text x="1020.0" y="209.0" font-size="19" font-weight="600" fill="#edf2f7" text-anchor="middle">×1.10</text>
+<text x="1140.0" y="209.0" font-size="18" font-weight="400" fill="#aab1b8" text-anchor="middle">15.9M</text>
+<text x="362.0" y="272.0" font-size="19" font-weight="400" fill="#aab1b8" text-anchor="end">bf16 output heads</text>
+<rect x="380" y="252" width="356.8" height="30" rx="5" fill="#8a8a8a"><title>bf16 output heads: 16 h 34 min</title></rect>
+<text x="748.8" y="273.0" font-size="18" font-weight="600" fill="#edf2f7" text-anchor="start">16 h 34 min</text>
+<text x="1020.0" y="273.0" font-size="19" font-weight="600" fill="#edf2f7" text-anchor="middle">×1.06</text>
+<text x="1140.0" y="273.0" font-size="18" font-weight="400" fill="#aab1b8" text-anchor="middle">16.8M</text>
+<text x="362.0" y="336.0" font-size="19" font-weight="400" fill="#aab1b8" text-anchor="end">Shared backbone</text>
+<rect x="380" y="316" width="261.0" height="30" rx="5" fill="#8a8a8a"><title>Shared backbone: 12 h 07 min</title></rect>
+<text x="653.0" y="337.0" font-size="18" font-weight="600" fill="#edf2f7" text-anchor="start">12 h 07 min</text>
+<text x="1020.0" y="337.0" font-size="19" font-weight="600" fill="#edf2f7" text-anchor="middle">×1.37</text>
+<text x="1140.0" y="337.0" font-size="18" font-weight="400" fill="#aab1b8" text-anchor="middle">23.0M</text>
+<text x="362.0" y="400.0" font-size="19" font-weight="400" fill="#aab1b8" text-anchor="end">FP8 matrix products</text>
+<rect x="380" y="380" width="226.5" height="30" rx="5" fill="#8a8a8a"><title>FP8 matrix products: 10 h 31 min</title></rect>
+<text x="618.5" y="401.0" font-size="18" font-weight="600" fill="#edf2f7" text-anchor="start">10 h 31 min</text>
+<text x="1020.0" y="401.0" font-size="19" font-weight="600" fill="#edf2f7" text-anchor="middle">×1.15</text>
+<text x="1140.0" y="401.0" font-size="18" font-weight="400" fill="#aab1b8" text-anchor="middle">26.5M</text>
+<text x="362.0" y="464.0" font-size="19" font-weight="400" fill="#aab1b8" text-anchor="end">Faster kernels and simulator</text>
+<rect x="380" y="444" width="146.1" height="30" rx="5" fill="#8a8a8a"><title>Faster kernels and simulator: 6 h 47 min</title></rect>
+<text x="538.1" y="465.0" font-size="18" font-weight="600" fill="#edf2f7" text-anchor="start">6 h 47 min</text>
+<text x="1020.0" y="465.0" font-size="19" font-weight="600" fill="#edf2f7" text-anchor="middle">×1.55</text>
+<text x="1140.0" y="465.0" font-size="18" font-weight="400" fill="#aab1b8" text-anchor="middle">41.3M</text>
+<text x="362.0" y="520.0" font-size="19" font-weight="600" fill="#edf2f7" text-anchor="end">Muon + AdamW</text>
+<text x="362.0" y="542.0" font-size="16" font-weight="400" fill="#6e737a" text-anchor="end">300B instead of 1T samples</text>
+<rect x="380" y="508" width="47.7" height="30" rx="5" fill="#ffbe27"><title>Muon + AdamW, 300B instead of 1T samples: 2 h 13 min</title></rect>
+<text x="439.7" y="529.0" font-size="18" font-weight="600" fill="#ffbe27" text-anchor="start">2 h 13 min</text>
+<text x="1020.0" y="529.0" font-size="19" font-weight="600" fill="#ffbe27" text-anchor="middle">×3.06</text>
+<text x="1140.0" y="529.0" font-size="18" font-weight="400" fill="#aab1b8" text-anchor="middle">38.0M</text>
+<line x1="380.0" y1="566.0" x2="1190.0" y2="566.0" stroke="#3a3a3a" stroke-width="1"/>
+<text x="362.0" y="602.0" font-size="20" font-weight="600" fill="#edf2f7" text-anchor="end">Total</text>
+<text x="380.0" y="602.0" font-size="20" font-weight="600" fill="#ffbe27" text-anchor="start">25 h 30 min → 2 h 13 min: ×11.5, about 12x</text>
+</svg>
+          <figcaption><strong>Figure 6.</strong> Measured on 8 RTX PRO 6000 GPUs.</figcaption>
+        </figure>
+
+        <figure class="ogf-figure" id="fig-muon">
+          <div class="ogf-fig-title">Sample Efficiency of Muon + AdamW</div>
+          <svg class="ogf-muon" viewBox="0 0 1200 527" width="100%" role="img" aria-label="Training return over samples: AdamW reaches 5.67 after 1T samples; Muon with a 300B schedule reaches 5.68 after 300B samples" style="font-family: var(--font-sans), 'Space Grotesk', system-ui, sans-serif; display: block">
+<line x1="110.0" y1="411.2" x2="1150.0" y2="411.2" stroke="#2e2e2e" stroke-width="1"/>
+<text x="98.0" y="417.2" font-size="17" font-weight="400" fill="#6e737a" text-anchor="end">0</text>
+<line x1="110.0" y1="313.8" x2="1150.0" y2="313.8" stroke="#2e2e2e" stroke-width="1"/>
+<text x="98.0" y="319.8" font-size="17" font-weight="400" fill="#6e737a" text-anchor="end">2</text>
+<line x1="110.0" y1="216.2" x2="1150.0" y2="216.2" stroke="#2e2e2e" stroke-width="1"/>
+<text x="98.0" y="222.2" font-size="17" font-weight="400" fill="#6e737a" text-anchor="end">4</text>
+<line x1="110.0" y1="118.8" x2="1150.0" y2="118.8" stroke="#2e2e2e" stroke-width="1"/>
+<text x="98.0" y="124.8" font-size="17" font-weight="400" fill="#6e737a" text-anchor="end">6</text>
+<text x="110.0" y="490.0" font-size="17" font-weight="400" fill="#6e737a" text-anchor="middle">0</text>
+<text x="318.0" y="490.0" font-size="17" font-weight="400" fill="#6e737a" text-anchor="middle">200B</text>
+<text x="526.0" y="490.0" font-size="17" font-weight="400" fill="#6e737a" text-anchor="middle">400B</text>
+<text x="734.0" y="490.0" font-size="17" font-weight="400" fill="#6e737a" text-anchor="middle">600B</text>
+<text x="942.0" y="490.0" font-size="17" font-weight="400" fill="#6e737a" text-anchor="middle">800B</text>
+<text x="1150.0" y="490.0" font-size="17" font-weight="400" fill="#6e737a" text-anchor="middle">1T</text>
+<text x="630.0" y="522.0" font-size="17" font-weight="400" fill="#6e737a" text-anchor="middle">training samples</text>
+<text x="50" y="265.0" font-size="17" fill="#6e737a" text-anchor="middle" transform="rotate(-90 50 265.0)">return</text>
+<path d="M111.0 450.2 L120.4 426.9 L141.2 419.1 L214.0 325.9 L422.0 231.9 L1150.0 134.8" fill="none" stroke="#8a8a8a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="111.0" cy="450.2" r="5" fill="#111" stroke="#8a8a8a" stroke-width="2.5"><title>AdamW, 1T-sample run: -0.8 at 1B samples</title></circle>
+<circle cx="120.4" cy="426.9" r="5" fill="#111" stroke="#8a8a8a" stroke-width="2.5"><title>AdamW, 1T-sample run: -0.32 at 10B samples</title></circle>
+<circle cx="141.2" cy="419.1" r="5" fill="#111" stroke="#8a8a8a" stroke-width="2.5"><title>AdamW, 1T-sample run: -0.16 at 30B samples</title></circle>
+<circle cx="214.0" cy="325.9" r="5" fill="#111" stroke="#8a8a8a" stroke-width="2.5"><title>AdamW, 1T-sample run: 1.75 at 100B samples</title></circle>
+<circle cx="422.0" cy="231.9" r="5" fill="#111" stroke="#8a8a8a" stroke-width="2.5"><title>AdamW, 1T-sample run: 3.68 at 300B samples</title></circle>
+<circle cx="1150.0" cy="134.8" r="5" fill="#111" stroke="#8a8a8a" stroke-width="2.5"><title>AdamW, 1T-sample run: 5.67 at 1000B samples</title></circle>
+<path d="M141.2 336.7 L214.0 227.0 L318.0 194.8 L422.0 176.8 L630.0 148.0 L1150.0 105.6" fill="none" stroke="#ffbe27" stroke-width="2.5" stroke-dasharray="7 6" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="141.2" cy="336.7" r="5" fill="#111" stroke="#ffbe27" stroke-width="2.5"><title>Muon + AdamW, 1T-sample run: 1.53 at 30B samples</title></circle>
+<circle cx="214.0" cy="227.0" r="5" fill="#111" stroke="#ffbe27" stroke-width="2.5"><title>Muon + AdamW, 1T-sample run: 3.78 at 100B samples</title></circle>
+<circle cx="318.0" cy="194.8" r="5" fill="#111" stroke="#ffbe27" stroke-width="2.5"><title>Muon + AdamW, 1T-sample run: 4.44 at 200B samples</title></circle>
+<circle cx="422.0" cy="176.8" r="5" fill="#111" stroke="#ffbe27" stroke-width="2.5"><title>Muon + AdamW, 1T-sample run: 4.81 at 300B samples</title></circle>
+<circle cx="630.0" cy="148.0" r="5" fill="#111" stroke="#ffbe27" stroke-width="2.5"><title>Muon + AdamW, 1T-sample run: 5.4 at 500B samples</title></circle>
+<circle cx="1150.0" cy="105.6" r="5" fill="#111" stroke="#ffbe27" stroke-width="2.5"><title>Muon + AdamW, 1T-sample run: 6.27 at 1000B samples</title></circle>
+<path d="M214.0 213.3 L318.0 165.1 L422.0 134.4" fill="none" stroke="#ffbe27" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="214.0" cy="213.3" r="5" fill="#111" stroke="#ffbe27" stroke-width="2.5"><title>Muon + AdamW, 300B-sample run: 4.06 at 100B samples</title></circle>
+<circle cx="318.0" cy="165.1" r="5" fill="#111" stroke="#ffbe27" stroke-width="2.5"><title>Muon + AdamW, 300B-sample run: 5.05 at 200B samples</title></circle>
+<circle cx="422.0" cy="134.4" r="5" fill="#111" stroke="#ffbe27" stroke-width="2.5"><title>Muon + AdamW, 300B-sample run: 5.68 at 300B samples</title></circle>
+<line x1="110.0" y1="134.8" x2="1150.0" y2="134.8" stroke="#ffbe27" stroke-width="1.5" stroke-opacity="0.45" stroke-dasharray="3 5"/>
+<circle cx="422.0" cy="134.4" r="12" fill="none" stroke="#ffbe27" stroke-width="2"/>
+<text x="442.0" y="116.4" font-size="18" font-weight="600" fill="#ffbe27" text-anchor="start">Muon + AdamW after 300B = AdamW after 1T: 3.3x fewer samples</text>
+<line x1="110" y1="30" x2="144" y2="30" stroke="#8a8a8a" stroke-width="3"/>
+<text x="154.0" y="36.0" font-size="17" font-weight="400" fill="#aab1b8" text-anchor="start">AdamW, 1T-sample run</text>
+<line x1="354.0" y1="30" x2="388.0" y2="30" stroke="#ffbe27" stroke-width="2.5" stroke-dasharray="7 6"/>
+<text x="398.0" y="36.0" font-size="17" font-weight="400" fill="#aab1b8" text-anchor="start">Muon + AdamW, 1T-sample run</text>
+<line x1="662.4" y1="30" x2="696.4" y2="30" stroke="#ffbe27" stroke-width="4"/>
+<text x="706.4" y="36.0" font-size="17" font-weight="400" fill="#aab1b8" text-anchor="start">Muon + AdamW, 300B-sample run</text>
+</svg>
+          <figcaption><strong>Figure 7.</strong> Each run lowers its learning rate over its full length; the 300B-sample run reaches a higher return than the 1T-sample run.</figcaption>
+        </figure>
+
+        <p>On a <strong>consumer gaming PC</strong> with one RTX 5090 and a Ryzen 9 9950X CPU, OpenGigaflow C++ trains on the same 300B samples in <strong>22 hours and 34 minutes</strong>, at 3.7M agent steps per second. It reaches the same final return as the run on the 8-GPU node, although its return rises more slowly in the middle of the training (<a href="#fig-desktop">Figure 8</a>). Training such a driving policy therefore no longer requires a compute cluster.</p>
+
+        <figure class="ogf-figure" id="fig-desktop">
+          <div class="ogf-fig-title">One RTX 5090 versus an 8-GPU Node</div>
+          <svg class="ogf-desktop" viewBox="0 0 1200 487" width="100%" role="img" aria-label="Training return over samples on one RTX 5090 and on 8 RTX PRO 6000 GPUs; both reach about 5.7 after 300B samples" style="font-family: var(--font-sans), 'Space Grotesk', system-ui, sans-serif; display: block">
+<line x1="110.0" y1="420.0" x2="1150.0" y2="420.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="98.0" y="426.0" font-size="17" font-weight="400" fill="#6e737a" text-anchor="end">0</text>
+<line x1="110.0" y1="312.3" x2="1150.0" y2="312.3" stroke="#2e2e2e" stroke-width="1"/>
+<text x="98.0" y="318.3" font-size="17" font-weight="400" fill="#6e737a" text-anchor="end">2</text>
+<line x1="110.0" y1="204.6" x2="1150.0" y2="204.6" stroke="#2e2e2e" stroke-width="1"/>
+<text x="98.0" y="210.6" font-size="17" font-weight="400" fill="#6e737a" text-anchor="end">4</text>
+<line x1="110.0" y1="96.9" x2="1150.0" y2="96.9" stroke="#2e2e2e" stroke-width="1"/>
+<text x="98.0" y="102.9" font-size="17" font-weight="400" fill="#6e737a" text-anchor="end">6</text>
+<text x="110.0" y="450.0" font-size="17" font-weight="400" fill="#6e737a" text-anchor="middle">0</text>
+<text x="283.3" y="450.0" font-size="17" font-weight="400" fill="#6e737a" text-anchor="middle">50B</text>
+<text x="456.7" y="450.0" font-size="17" font-weight="400" fill="#6e737a" text-anchor="middle">100B</text>
+<text x="630.0" y="450.0" font-size="17" font-weight="400" fill="#6e737a" text-anchor="middle">150B</text>
+<text x="803.3" y="450.0" font-size="17" font-weight="400" fill="#6e737a" text-anchor="middle">200B</text>
+<text x="976.7" y="450.0" font-size="17" font-weight="400" fill="#6e737a" text-anchor="middle">250B</text>
+<text x="1150.0" y="450.0" font-size="17" font-weight="400" fill="#6e737a" text-anchor="middle">300B</text>
+<text x="630.0" y="482.0" font-size="17" font-weight="400" fill="#6e737a" text-anchor="middle">training samples</text>
+<text x="50" y="245.0" font-size="17" fill="#6e737a" text-anchor="middle" transform="rotate(-90 50 245.0)">return</text>
+<path d="M196.7 372.6 L283.3 248.2 L456.7 193.8 L630.0 165.8 L803.3 145.4 L890.0 134.1 L976.7 122.2 L1063.3 112.5 L1150.0 115.2" fill="none" stroke="#8a8a8a" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="196.7" cy="372.6" r="5" fill="#111" stroke="#8a8a8a" stroke-width="2.5"><title>8× RTX PRO 6000, 2 h 13 min: 0.88 at 25B samples</title></circle>
+<circle cx="283.3" cy="248.2" r="5" fill="#111" stroke="#8a8a8a" stroke-width="2.5"><title>8× RTX PRO 6000, 2 h 13 min: 3.19 at 50B samples</title></circle>
+<circle cx="456.7" cy="193.8" r="5" fill="#111" stroke="#8a8a8a" stroke-width="2.5"><title>8× RTX PRO 6000, 2 h 13 min: 4.2 at 100B samples</title></circle>
+<circle cx="630.0" cy="165.8" r="5" fill="#111" stroke="#8a8a8a" stroke-width="2.5"><title>8× RTX PRO 6000, 2 h 13 min: 4.72 at 150B samples</title></circle>
+<circle cx="803.3" cy="145.4" r="5" fill="#111" stroke="#8a8a8a" stroke-width="2.5"><title>8× RTX PRO 6000, 2 h 13 min: 5.1 at 200B samples</title></circle>
+<circle cx="890.0" cy="134.1" r="5" fill="#111" stroke="#8a8a8a" stroke-width="2.5"><title>8× RTX PRO 6000, 2 h 13 min: 5.31 at 225B samples</title></circle>
+<circle cx="976.7" cy="122.2" r="5" fill="#111" stroke="#8a8a8a" stroke-width="2.5"><title>8× RTX PRO 6000, 2 h 13 min: 5.53 at 250B samples</title></circle>
+<circle cx="1063.3" cy="112.5" r="5" fill="#111" stroke="#8a8a8a" stroke-width="2.5"><title>8× RTX PRO 6000, 2 h 13 min: 5.71 at 275B samples</title></circle>
+<circle cx="1150.0" cy="115.2" r="5" fill="#111" stroke="#8a8a8a" stroke-width="2.5"><title>8× RTX PRO 6000, 2 h 13 min: 5.66 at 300B samples</title></circle>
+<path d="M196.7 329.0 L283.3 286.5 L456.7 270.8 L630.0 219.7 L803.3 171.2 L890.0 146.5 L976.7 128.7 L1063.3 115.2 L1150.0 113.6" fill="none" stroke="#ffbe27" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="196.7" cy="329.0" r="5" fill="#111" stroke="#ffbe27" stroke-width="2.5"><title>1× RTX 5090, 22 h 34 min: 1.69 at 25B samples</title></circle>
+<circle cx="283.3" cy="286.5" r="5" fill="#111" stroke="#ffbe27" stroke-width="2.5"><title>1× RTX 5090, 22 h 34 min: 2.48 at 50B samples</title></circle>
+<circle cx="456.7" cy="270.8" r="5" fill="#111" stroke="#ffbe27" stroke-width="2.5"><title>1× RTX 5090, 22 h 34 min: 2.77 at 100B samples</title></circle>
+<circle cx="630.0" cy="219.7" r="5" fill="#111" stroke="#ffbe27" stroke-width="2.5"><title>1× RTX 5090, 22 h 34 min: 3.72 at 150B samples</title></circle>
+<circle cx="803.3" cy="171.2" r="5" fill="#111" stroke="#ffbe27" stroke-width="2.5"><title>1× RTX 5090, 22 h 34 min: 4.62 at 200B samples</title></circle>
+<circle cx="890.0" cy="146.5" r="5" fill="#111" stroke="#ffbe27" stroke-width="2.5"><title>1× RTX 5090, 22 h 34 min: 5.08 at 225B samples</title></circle>
+<circle cx="976.7" cy="128.7" r="5" fill="#111" stroke="#ffbe27" stroke-width="2.5"><title>1× RTX 5090, 22 h 34 min: 5.41 at 250B samples</title></circle>
+<circle cx="1063.3" cy="115.2" r="5" fill="#111" stroke="#ffbe27" stroke-width="2.5"><title>1× RTX 5090, 22 h 34 min: 5.66 at 275B samples</title></circle>
+<circle cx="1150.0" cy="113.6" r="5" fill="#111" stroke="#ffbe27" stroke-width="2.5"><title>1× RTX 5090, 22 h 34 min: 5.69 at 300B samples</title></circle>
+<line x1="110" y1="30" x2="144" y2="30" stroke="#8a8a8a" stroke-width="3"/>
+<text x="154.0" y="36.0" font-size="17" font-weight="400" fill="#aab1b8" text-anchor="start">8× RTX PRO 6000, 2 h 13 min</text>
+<line x1="446.5" y1="30" x2="480.5" y2="30" stroke="#ffbe27" stroke-width="3.5"/>
+<text x="490.5" y="36.0" font-size="17" font-weight="400" fill="#aab1b8" text-anchor="start">1× RTX 5090, 22 h 34 min</text>
+</svg>
+          <figcaption><strong>Figure 8.</strong> Same seed; the RTX 5090 run uses a Ryzen 9 9950X CPU and half the rollout and minibatch size of one GPU of the node.</figcaption>
+        </figure>
+
+        <p>We also experimented with training OpenGigaflow C++ using <strong>self-play augmented with real recorded data</strong> to improve its performance on real-world benchmarks. In this mixed training, the agents learn from 300B samples of self-play and 75B samples that replay recorded drives from nuPlan<sup><a href="#ref-nuplan" id="cite-nuplan">[14]</a></sup> and NuRec<sup><a href="#ref-nurec" id="cite-nurec">[15]</a></sup>; 90% of the replayed episodes come from nuPlan. Compared with OpenGigaflow (<a href="#tab-results">Table 1</a>), these agents raise the nuPlan closed-loop scores from 91.8 to 93.8 (reactive) and from 87.5 to 93.1 (non-reactive) and the CARLA longest6 v2 driving score from 61 to 66. Their AlpaSim<sup><a href="#ref-alpasim" id="cite-alpasim">[16]</a></sup> score is 93.4, compared with 86.3 for OpenGigaflow (<a href="#fig-mixed">Figure 9</a>).</p>
+
+        <figure class="ogf-figure" id="fig-mixed">
+          <div class="ogf-fig-title">Training with Recorded Drives</div>
+          <svg class="ogf-mixed" viewBox="0 0 1200 448" width="100%" role="img" aria-label="Benchmark scores of OpenGigaflow and of OpenGigaflow C++ with mixed training: nuPlan reactive 91.7 to 93.8, non-reactive 87.6 to 93.1, CARLA longest6 v2 55 to 66, AlpaSim 86.3 to 93.4" style="font-family: var(--font-sans), 'Space Grotesk', system-ui, sans-serif; display: block">
+<rect x="360" y="22" width="16" height="16" rx="3" fill="#8a8a8a"/>
+<text x="384.0" y="36.0" font-size="17" font-weight="400" fill="#aab1b8" text-anchor="start">OpenGigaflow, self-play only</text>
+<rect x="650" y="22" width="16" height="16" rx="3" fill="#ffbe27"/>
+<text x="674.0" y="36.0" font-size="17" font-weight="400" fill="#aab1b8" text-anchor="start">OpenGigaflow C++, self-play and recorded drives</text>
+<line x1="360.0" y1="60.0" x2="360.0" y2="416.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="360.0" y="442.0" font-size="17" font-weight="400" fill="#6e737a" text-anchor="middle">0</text>
+<line x1="540.0" y1="60.0" x2="540.0" y2="416.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="540.0" y="442.0" font-size="17" font-weight="400" fill="#6e737a" text-anchor="middle">25</text>
+<line x1="720.0" y1="60.0" x2="720.0" y2="416.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="720.0" y="442.0" font-size="17" font-weight="400" fill="#6e737a" text-anchor="middle">50</text>
+<line x1="900.0" y1="60.0" x2="900.0" y2="416.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="900.0" y="442.0" font-size="17" font-weight="400" fill="#6e737a" text-anchor="middle">75</text>
+<line x1="1080.0" y1="60.0" x2="1080.0" y2="416.0" stroke="#2e2e2e" stroke-width="1"/>
+<text x="1080.0" y="442.0" font-size="17" font-weight="400" fill="#6e737a" text-anchor="middle">100</text>
+<text x="342.0" y="94.0" font-size="19" font-weight="500" fill="#edf2f7" text-anchor="end">nuPlan Val14, reactive</text>
+<text x="342.0" y="118.0" font-size="16" font-weight="400" fill="#6e737a" text-anchor="end">closed-loop score</text>
+<rect x="360" y="72" width="661.0" height="28" rx="4" fill="#8a8a8a"><title>nuPlan Val14, reactive: 91.8</title></rect>
+<text x="1033.0" y="93.0" font-size="18" font-weight="600" fill="#edf2f7" text-anchor="start">91.8</text>
+<rect x="360" y="106" width="675.4" height="28" rx="4" fill="#ffbe27"><title>nuPlan Val14, reactive: 93.8</title></rect>
+<text x="1047.4" y="127.0" font-size="18" font-weight="600" fill="#ffbe27" text-anchor="start">93.8</text>
+<text x="342.0" y="186.0" font-size="19" font-weight="500" fill="#edf2f7" text-anchor="end">nuPlan Val14, non-reactive</text>
+<text x="342.0" y="210.0" font-size="16" font-weight="400" fill="#6e737a" text-anchor="end">closed-loop score</text>
+<rect x="360" y="164" width="630.0" height="28" rx="4" fill="#8a8a8a"><title>nuPlan Val14, non-reactive: 87.5</title></rect>
+<text x="1002.0" y="185.0" font-size="18" font-weight="600" fill="#edf2f7" text-anchor="start">87.5</text>
+<rect x="360" y="198" width="670.3" height="28" rx="4" fill="#ffbe27"><title>nuPlan Val14, non-reactive: 93.1</title></rect>
+<text x="1042.3" y="219.0" font-size="18" font-weight="600" fill="#ffbe27" text-anchor="start">93.1</text>
+<text x="342.0" y="278.0" font-size="19" font-weight="500" fill="#edf2f7" text-anchor="end">CARLA longest6 v2</text>
+<text x="342.0" y="302.0" font-size="16" font-weight="400" fill="#6e737a" text-anchor="end">driving score</text>
+<rect x="360" y="256" width="439.2" height="28" rx="4" fill="#8a8a8a"><title>CARLA longest6 v2: 61</title></rect>
+<text x="811.2" y="277.0" font-size="18" font-weight="600" fill="#edf2f7" text-anchor="start">61</text>
+<rect x="360" y="290" width="475.2" height="28" rx="4" fill="#ffbe27"><title>CARLA longest6 v2: 66</title></rect>
+<text x="847.2" y="311.0" font-size="18" font-weight="600" fill="#ffbe27" text-anchor="start">66</text>
+<text x="342.0" y="370.0" font-size="19" font-weight="500" fill="#edf2f7" text-anchor="end">AlpaSim</text>
+<text x="342.0" y="394.0" font-size="16" font-weight="400" fill="#6e737a" text-anchor="end">score</text>
+<rect x="360" y="348" width="621.4" height="28" rx="4" fill="#8a8a8a"><title>AlpaSim: 86.3</title></rect>
+<text x="993.4" y="369.0" font-size="18" font-weight="600" fill="#edf2f7" text-anchor="start">86.3</text>
+<rect x="360" y="382" width="672.5" height="28" rx="4" fill="#ffbe27"><title>AlpaSim: 93.4</title></rect>
+<text x="1044.5" y="403.0" font-size="18" font-weight="600" fill="#ffbe27" text-anchor="start">93.4</text>
+</svg>
+          <figcaption><strong>Figure 9.</strong> OpenGigaflow as in Table 1 (longest6 v2: 61 ± 5). Drives from nuPlan and NuRec.</figcaption>
+        </figure>
+      </section>
+
+      <section class="blog-body" aria-labelledby="conclusion">
+        <h2 id="conclusion">Conclusion</h2>
+        <p>What does all this enable? <strong>Without a single datapoint of human data</strong> (though data can be added), we have a single open-source neural network that represents a high base level of driving capability. While our agents are not yet superhuman and have occasional odd behaviors, we believe that our agents will form a foundation for the next generation of motion planners. You can:</p>
+        <ul class="ogf-list">
+          <li>Train new agents in under a day on a single RTX 5090 desktop GPU with OpenGigaflow C++<sup><a href="#ref-cpp">[12]</a></sup></li>
+          <li>Mix them with human data to create behavioral agents<sup><a href="#ref-cornelisse" id="cite-cornelisse">[9]</a></sup></li>
+          <li>Rapidly fine-tune them to solve new benchmarks</li>
+          <li>Use them as a capable teacher for an end-to-end driving policy<sup><a href="#ref-rowe" id="cite-rowe">[10]</a><a href="#ref-piscosour" id="cite-piscosour">[11]</a></sup></li>
+        </ul>
+        <p>OpenGigaflow is just the beginning. Our agents are still post-perceptual agents operating in a simplified box-world. Though this captures much of the complexity of driving, there is still plenty of work left to build capable end-to-end drivers or to fully capture the long tail. Our hope is that OpenGigaflow can accelerate these efforts by providing a capable motion planning base. We are looking forward to seeing what the open-source community builds atop these tools as we continue to chase the goal of open-source superhuman self-driving.</p>
+      </section>
+
+      <section class="blog-body" aria-labelledby="acknowledgements">
+        <h2 id="acknowledgements">Acknowledgements</h2>
+        <p>NYU's work on this project has been supported by Qualcomm.</p>
+      </section>
+
+      <div class="blog-body"><p class="section-eyebrow" style="margin-top: 2rem">Citation</p></div>
+      <div class="pub-bibtex-wrap" style="margin-top: 0.5rem">
+        <div class="pub-bibtex-modal-box" style="width: 100%">
+          <button class="pub-copy-btn" data-action="copy-bibtex">Copy</button>
+          <pre class="pub-bibtex-code">@misc{<a href="https://github.com/OpenGigaflow/OpenGigaflow" target="_blank" rel="noopener">opengigaflow2026</a>,
+  title        = {OpenGigaflow},
+  author       = {Charraut, Valentin and Jaeger, Bernhard and Bares, Victor and Doulazmi, Wa{\"e}l and
+                  Gupta, Aditya and Savorgnan, Riccardo and Wu, Yvonne and Mandavilli, Pragnay and Buhet, Thibault and
+                  Geiger, Andreas and Vinitsky, Eugene},
+  year         = {2026},
+  howpublished = {\url{https://github.com/OpenGigaflow/OpenGigaflow}}
+}</pre>
+        </div>
+      </div>
+
+      <div class="blog-body"><p class="section-eyebrow" style="margin-top: 2rem">References</p></div>
+      <ol class="blog-references">
+        <li id="ref-dauner2023">D. Dauner, M. Hallgarten, A. Geiger, K. Chitta. &ldquo;<a href="https://arxiv.org/abs/2306.07962" target="_blank" rel="noopener">Parting with Misconceptions about Learning-based Vehicle Motion Planning</a>.&rdquo; CoRL, 2023.</li>
+        <li id="ref-lead">L. Nguyen, M. Fauth, B. Jaeger, D. Dauner, M. Igl, A. Geiger, K. Chitta. &ldquo;<a href="https://openaccess.thecvf.com/content/CVPR2026/html/Nguyen_LEAD_Minimizing_Learner-Expert_Asymmetry_in_End-to-End_Driving_CVPR_2026_paper.html" target="_blank" rel="noopener">LEAD: Minimizing Learner-Expert Asymmetry in End-to-End Driving</a>.&rdquo; CVPR, 2026.</li>
+        <li id="ref-gigaflow">M. Cusumano-Towner, D. Hafner, A. Hertzberg, B. Huval, A. Petrenko, E. Vinitsky, E. Wijmans, T. Killian, S. Bowers, O. Sener, P. Krähenbühl, V. Koltun. &ldquo;<a href="https://arxiv.org/abs/2502.03349" target="_blank" rel="noopener">Robust Autonomy Emerges from Self-Play</a>.&rdquo; ICML, 2025.</li>
+        <li id="ref-terrazero">Z. Wu, A. Rangesh, W. Li et al. &ldquo;<a href="https://arxiv.org/abs/2607.13028" target="_blank" rel="noopener">TerraZero: Procedural Driving Simulation for Zero-Demonstration Self-Play at Scale</a>.&rdquo; arXiv:2607.13028, 2026.</li>
+        <li id="ref-gpudrive">S. Kazemkhani, A. Pandya, D. Cornelisse et al. &ldquo;<a href="https://arxiv.org/abs/2408.01584" target="_blank" rel="noopener">GPUDrive: Data-driven, Multi-agent Driving Simulation at 1 Million FPS</a>.&rdquo; arXiv:2408.01584, 2024.</li>
+        <li id="ref-pufferdrive">D. Cornelisse, S. Cheng, P. Mandavilli, J. Hunt, K. Joseph, W. Doulazmi, V. Charraut, A. Gupta, J. Suarez, E. Vinitsky. &ldquo;<a href="https://github.com/Emerge-Lab/PufferDrive" target="_blank" rel="noopener">PufferDrive: A Fast and Friendly Driving Simulator for Training and Evaluating RL Agents</a>.&rdquo; Software, 2026.</li>
+        <li id="ref-distelzweig">Distelzweig et al. &ldquo;<a href="https://neurips.cc/virtual/2026/poster/139295" target="_blank" rel="noopener">Beyond Self-Play and Scale: A Behavior Benchmark for Generalization in Autonomous Driving</a>.&rdquo; NeurIPS, 2026.</li>
+        <li id="ref-drivezero">H. He, C. Hu, Z. Su et al. &ldquo;<a href="https://arxiv.org/abs/2609.06055" target="_blank" rel="noopener">DriveZero: End-to-End Driving Beyond Human Demonstrations</a>.&rdquo; arXiv:2609.06055, 2026.</li>
+        <li id="ref-cornelisse">D. Cornelisse, J. Hunt, Z. Zhang et al. &ldquo;<a href="https://arxiv.org/abs/2606.19370" target="_blank" rel="noopener">Human-like Autonomy Emerges from Self-Play and a Pinch of Human Data</a>.&rdquo; arXiv:2606.19370, 2026.</li>
+        <li id="ref-rowe">L. Rowe, R. Girgis, R. de Schaetzen et al. &ldquo;<a href="https://arxiv.org/abs/2606.19641" target="_blank" rel="noopener">Scaling Self-Play for End-to-End Driving</a>.&rdquo; arXiv:2606.19641, 2026.</li>
+        <li id="ref-piscosour">D. Dauner, M. Igl, P. Karkus et al. &ldquo;<a href="https://arxiv.org/abs/2611.37909" target="_blank" rel="noopener">Pisco Sour: Blending Distillation and Demonstrations for End-to-End Driving</a>.&rdquo; arXiv:2611.37909, 2026.</li>
+        <li id="ref-cpp">B. Jaeger. &ldquo;<a href="https://github.com/kesai-labs/self_play_cpp" target="_blank" rel="noopener">OpenGigaflow C++ (self_play_cpp)</a>.&rdquo; Software, GitHub, 2026.</li>
+        <li id="ref-muon">K. Jordan, Y. Jin, V. Boza, J. You, F. Cesista, L. Newhouse, J. Bernstein. &ldquo;<a href="https://kellerjordan.github.io/posts/muon/" target="_blank" rel="noopener">Muon: An Optimizer for Hidden Layers in Neural Networks</a>.&rdquo; Blog post, 2024.</li>
+        <li id="ref-nuplan">N. Karnchanachari et al. &ldquo;<a href="https://arxiv.org/abs/2403.04133" target="_blank" rel="noopener">Towards Learning-Based Planning: The nuPlan Benchmark for Real-World Autonomous Driving</a>.&rdquo; ICRA, 2024.</li>
+        <li id="ref-nurec">NVIDIA. &ldquo;<a href="https://huggingface.co/datasets/nvidia/PhysicalAI-Autonomous-Vehicles-NuRec" target="_blank" rel="noopener">Physical AI Autonomous Vehicles NuRec Dataset</a>.&rdquo; Hugging Face, 2026.</li>
+        <li id="ref-alpasim">NVIDIA. &ldquo;<a href="https://github.com/NVlabs/alpasim" target="_blank" rel="noopener">AlpaSim: A Modular, Lightweight, and Data-Driven Research Simulator for Autonomous Driving</a>.&rdquo; Software, 2025.</li>
+      </ol>
+      <div class="blog-body"><p style="font-size: 0.85rem; opacity: 0.7">Adapted from the <a href="https://opengigaflow.github.io/blog/announcing-opengigaflow.html" target="_blank" rel="noopener">OpenGigaflow announcement</a>. Videos and replays are served from the OpenGigaflow project page.</p></div>
+    </article>
+  </main>
+
+  <footer id="site-footer"></footer>
+</body>
+</html>

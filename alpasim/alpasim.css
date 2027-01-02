@@ -1,0 +1,69 @@
+/* AlpaSim Challenge page: partner header, challenge cards, leaderboard tables. Builds on site.css. */
+
+.as-header .header-inner { justify-content: space-between; gap: 2rem; }
+.as-logos a { display: flex; align-items: center; transition: opacity .2s; }
+.as-logos a:hover { opacity: .75; }
+.as-logo { width: auto; }
+.as-logo--kesai    { height: 30px; }
+.as-logo--nvidia   { height: 26px; }
+.as-logo--safead   { height: 32px; }
+.as-logo--recohere { height: 19px; }
+
+.as-hero { padding-top: 4.5rem; padding-bottom: 1.5rem; }
+.as-title { font-size: clamp(2.2rem, 4.5vw, 3.4rem); margin-bottom: 1rem; }
+.as-hero .section-body { max-width: 820px; }
+.as-hero .section-body a { color: var(--text); text-decoration: underline; text-decoration-color: rgba(255, 190, 39, 0.6); text-underline-offset: 3px; }
+
+.as-cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.25rem; margin-top: 1.5rem; }
+.as-card { display: flex; flex-direction: column; gap: .35rem; text-decoration: none; transition: background .2s; }
+.as-card:hover { background: var(--surface-hover); }
+.as-card .section-eyebrow { margin-bottom: .25rem; }
+.as-card-title { font-family: var(--font-sans); font-size: 1.6rem; font-weight: 600; color: var(--text); letter-spacing: -.02em; }
+.as-card-link { font-family: var(--font-sans); font-size: 1rem; color: var(--secondary); }
+.as-card:hover .as-card-link { color: var(--amber); }
+
+.as-note { font-family: var(--font-serif); font-size: 1.05rem; color: var(--secondary); line-height: 1.6; max-width: 820px; }
+.as-table-title { margin: 2.25rem 0 .75rem; font-family: var(--font-sans); font-size: 1.05rem; font-weight: 600; color: var(--amber); }
+.as-table-wrap { overflow-x: auto; }
+.as-table { width: 100%; min-width: 760px; table-layout: fixed; border-collapse: collapse; font-family: var(--font-sans); font-size: .95rem; color: #d2d8df; font-variant-numeric: tabular-nums; }
+.as-table th,
+.as-table td { padding: .55rem .8rem; text-align: right; border-bottom: 1px solid rgba(255, 255, 255, 0.1); white-space: nowrap; }
+.as-table th:nth-child(-n+2),
+.as-table td:nth-child(-n+2) { text-align: left; }
+.as-table th { color: var(--text); font-weight: 600; vertical-align: bottom; white-space: normal; }
+.as-table tbody tr:last-child td { border-bottom: none; }
+.as-table .as-team { color: var(--text); }
+.as-table .as-team a { color: inherit; text-decoration: underline; text-decoration-color: rgba(255, 190, 39, 0.5); text-underline-offset: 3px; }
+.as-table .as-team a:hover { text-decoration-color: var(--amber); }
+.as-table .as-interval { color: var(--secondary); }
+.as-table th:nth-child(1) { width: 6%; }
+.as-table th:nth-child(2) { width: 30%; }
+.as-table th:nth-child(3) { width: 15%; }
+.as-table th:nth-child(4) { width: 14%; }
+.as-table th:nth-child(5) { width: 15%; }
+.as-table th:nth-child(6) { width: 20%; }
+
+.as-prize { display: inline-flex; vertical-align: -3px; margin-left: .25rem; color: var(--amber); }
+.as-prize svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.as-legend { margin-top: 1.25rem; font-family: var(--font-sans); font-size: .9rem; color: var(--secondary); }
+.as-legend .as-prize { margin-left: 0; }
+.as-legend .as-prize + .as-prize,
+.as-legend .as-legend-item { margin-left: 1.25rem; }
+.as-legend + .as-note { margin-top: .5rem; }
+
+.as-footer .footer-inner { align-items: center; max-width: calc(var(--max-w) - 2 * var(--pad-x)); }
+.as-footer .footer-tagline { margin-bottom: 0; }
+.as-footer a { color: inherit; text-decoration: none; }
+.as-footer a:hover { color: var(--amber); }
+
+@media (max-width: 760px) {
+  .as-header .header-inner { gap: .75rem; }
+  .as-logo--kesai    { height: 15px; }
+  .as-logo--nvidia   { height: 14px; }
+  .as-logo--safead   { height: 17px; }
+  .as-logo--recohere { height: 10px; }
+  .as-cards { grid-template-columns: 1fr; }
+  .as-footer .footer-inner { flex-direction: column; align-items: flex-start; gap: .5rem; }
+}
+.as-note a { color: var(--text); text-decoration: underline; text-decoration-color: rgba(255, 190, 39, 0.5); text-underline-offset: 3px; }
+.as-nowrap { white-space: nowrap; }

@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AlpaSim Challenge</title>
+  <meta name="description" content="Closed-loop benchmark for autonomous driving policies in the open-source AlpaSim simulator: challenge websites and results.">
+  <meta property="og:type"        content="website">
+  <meta property="og:site_name"   content="AlpaSim Challenge">
+  <meta property="og:url"         content="https://kesai.eu/alpasim/">
+  <meta property="og:title"       content="AlpaSim Challenge">
+  <meta property="og:description" content="Closed-loop benchmark for autonomous driving policies in the open-source AlpaSim simulator: challenge websites and results.">
+  <meta name="twitter:card"       content="summary">
+  <meta name="twitter:title"      content="AlpaSim Challenge">
+  <meta name="twitter:description" content="Closed-loop benchmark for autonomous driving policies in the open-source AlpaSim simulator: challenge websites and results.">
+  <link rel="icon" href="/assets/favicon.ico" type="image/x-icon">
+  <link rel="stylesheet" href="/assets/fonts/google/fonts.css">
+  <link rel="stylesheet" href="/site.css">
+  <link rel="stylesheet" href="/alpasim/alpasim.css">
+  <style>html{background:#0a0a0a}</style>
+</head>
+<body>
+
+  <header class="site-header as-header">
+    <div class="header-inner as-logos">
+      <a href="https://kesai.eu/" target="_blank" rel="noopener"><img src="/assets/logos/kesai_transparent.png" alt="KE:SAI" class="as-logo as-logo--kesai"></a>
+      <a href="https://www.nvidia.com/" target="_blank" rel="noopener"><img src="/assets/logos/nvidia.svg" alt="NVIDIA" class="as-logo as-logo--nvidia"></a>
+      <a href="https://www.safead.de/" target="_blank" rel="noopener"><img src="/assets/logos/safead.svg" alt="SafeAD" class="as-logo as-logo--safead"></a>
+      <a href="https://recohere.ai/" target="_blank" rel="noopener"><img src="/assets/logos/recohere.svg" alt="Recohere" class="as-logo as-logo--recohere"></a>
+    </div>
+  </header>
+
+  <main>
+    <section class="lp-section as-hero">
+      <h1 class="section-title as-title">AlpaSim Challenge</h1>
+      <p class="section-body">A closed-loop benchmark for autonomous driving policies, built on the open-source <a href="https://github.com/NVlabs/alpasim" target="_blank" rel="noopener">AlpaSim</a> simulator. Background on the challenge: <a href="/blog/2026-09-08-common-task-framework/">Making Progress Measurable</a>.</p>
+    </section>
+
+    <section class="lp-section" aria-labelledby="challenges">
+      <h2 class="section-title" id="challenges">Challenges</h2>
+      <div class="as-cards">
+        <a class="feature-card as-card" href="https://huggingface.co/spaces/kesai-labs/alpasim-cvpr-2027/" target="_blank" rel="noopener">
+          <span class="section-eyebrow">Upcoming</span>
+          <span class="as-card-title">CVPR 2027</span>
+          <span class="as-card-link">Challenge website <span aria-hidden="true">→</span></span>
+        </a>
+        <a class="feature-card as-card" href="https://huggingface.co/spaces/nvidia/AlpasimE2EClosedLoopChallenge2026" target="_blank" rel="noopener">
+          <span class="section-eyebrow">Concluded</span>
+          <span class="as-card-title">NeurIPS 2026</span>
+          <span class="as-card-link">Challenge website <span aria-hidden="true">→</span></span>
+        </a>
+      </div>
+    </section>
+
+    <section class="lp-section" aria-labelledby="neurips-2026">
+      <h2 class="section-title" id="neurips-2026">NeurIPS 2026 Results</h2>
+      <p class="as-note">Top 10 teams of each track on the final leaderboard, best submission per team. First place was decided by additional final runs of the leading teams.</p>
+
+      <h3 class="as-table-title">PAI-AV track</h3>
+      <div class="as-table-wrap">
+        <table class="as-table">
+          <thead>
+            <tr><th>#</th><th>Team</th><th>Policy capability score</th><th>95% interval</th><th>Average scene score</th><th>Distance between <span class="as-nowrap">at-fault</span> incidents</th></tr>
+          </thead>
+          <tbody>
+            <!-- leaderboard:pai -->
+                <tr><td>1</td><td class="as-team"><a href="https://www.navercorp.com/en" target="_blank" rel="noopener">Unofficial</a> <span class="as-prize as-prize--first" title="First place" aria-label="First place" role="img"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/></svg></span></td><td>2748</td><td class="as-interval">2664–2833</td><td>0.832</td><td>1.57</td></tr>
+                <tr><td>2</td><td class="as-team">Anonymous (host)</td><td>2593</td><td class="as-interval">2528–2659</td><td>0.808</td><td>1.03</td></tr>
+                <tr><td>3</td><td class="as-team"><a href="https://vail.snu.ac.kr/" target="_blank" rel="noopener">VAIL</a></td><td>2534</td><td class="as-interval">2463–2604</td><td>0.796</td><td>1.78</td></tr>
+                <tr><td>4</td><td class="as-team"><a href="https://arxiv.org/abs/2611.19922" target="_blank" rel="noopener">Lao Siji</a></td><td>2544</td><td class="as-interval">2468–2620</td><td>0.788</td><td>0.73</td></tr>
+                <tr><td>5</td><td class="as-team">ACM_Lab_D_Team</td><td>2430</td><td class="as-interval">2369–2491</td><td>0.755</td><td>0.84</td></tr>
+                <tr><td>6</td><td class="as-team">Venn Intelligence Foundation</td><td>2371</td><td class="as-interval">2313–2429</td><td>0.757</td><td>0.66</td></tr>
+                <tr><td>7</td><td class="as-team"><a href="https://github.com/kesai-labs/py123d_garage" target="_blank" rel="noopener">py123d-garage (host)</a></td><td>2319</td><td class="as-interval">2264–2374</td><td>0.750</td><td>0.69</td></tr>
+                <tr><td>8</td><td class="as-team">UJS IV Squad</td><td>2290</td><td class="as-interval">2233–2346</td><td>0.716</td><td>0.70</td></tr>
+                <tr><td>9</td><td class="as-team">Ulsan Alps</td><td>2273</td><td class="as-interval">2223–2323</td><td>0.721</td><td>0.74</td></tr>
+                <tr><td>10</td><td class="as-team">Fox SRDC</td><td>2245</td><td class="as-interval">2202–2289</td><td>0.749</td><td>0.78</td></tr>
+            <!-- /leaderboard:pai -->
+          </tbody>
+        </table>
+      </div>
+
+      <h3 class="as-table-title">nuPlan track</h3>
+      <div class="as-table-wrap">
+        <table class="as-table">
+          <thead>
+            <tr><th>#</th><th>Team</th><th>Policy capability score</th><th>95% interval</th><th>Average scene score</th><th>Distance between <span class="as-nowrap">at-fault</span> incidents</th></tr>
+          </thead>
+          <tbody>
+            <!-- leaderboard:nuplan -->
+                <tr><td>1</td><td class="as-team"><a href="https://www.cqupt.edu.cn/" target="_blank" rel="noopener">CQUPT Huixin Jimu</a></td><td>2546</td><td class="as-interval">2415–2677</td><td>0.968</td><td>1.46</td></tr>
+                <tr><td>2</td><td class="as-team"><a href="https://github.com/JiahaoShu/GuardLTF" target="_blank" rel="noopener">SymPhi</a> <span class="as-prize as-prize--first" title="First place" aria-label="First place" role="img"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/></svg></span></td><td>2552</td><td class="as-interval">2400–2704</td><td>0.975</td><td>3.55</td></tr>
+                <tr><td>3</td><td class="as-team"><a href="https://vail.snu.ac.kr/" target="_blank" rel="noopener">nuVAIL</a> <span class="as-prize as-prize--innovation" title="Innovation prize" aria-label="Innovation prize" role="img"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1.1 1.3 1.1 2.2h5c0-.9.5-1.7 1.1-2.2A6 6 0 0 0 12 3z"/></svg></span></td><td>2546</td><td class="as-interval">2391–2702</td><td>0.986</td><td>2.40</td></tr>
+                <tr><td>4</td><td class="as-team"><a href="https://github.com/skr3178/alpasim-e2e-challenge-2026-lucifer-ai" target="_blank" rel="noopener">Lucifer AI</a></td><td>2528</td><td class="as-interval">2353–2703</td><td>0.949</td><td>1.36</td></tr>
+                <tr><td>5</td><td class="as-team">tongji_zero</td><td>2495</td><td class="as-interval">2350–2639</td><td>0.929</td><td>1.47</td></tr>
+                <tr><td>6</td><td class="as-team">M-Mark</td><td>2495</td><td class="as-interval">2343–2647</td><td>0.929</td><td>1.47</td></tr>
+                <tr><td>7</td><td class="as-team">Zeron-VLA</td><td>2499</td><td class="as-interval">2342–2656</td><td>0.930</td><td>1.47</td></tr>
+                <tr><td>8</td><td class="as-team">tjnh</td><td>2489</td><td class="as-interval">2341–2638</td><td>0.928</td><td>1.36</td></tr>
+                <tr><td>9</td><td class="as-team">lollipop</td><td>2471</td><td class="as-interval">2345–2596</td><td>0.927</td><td>1.18</td></tr>
+                <tr><td>10</td><td class="as-team">Economou-love</td><td>2483</td><td class="as-interval">2337–2628</td><td>0.925</td><td>1.10</td></tr>
+            <!-- /leaderboard:nuplan -->
+          </tbody>
+        </table>
+      </div>
+
+      <p class="as-legend">
+        <span class="as-prize as-prize--first" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4v1a3 3 0 0 0 3 3M17 6h3v1a3 3 0 0 1-3 3"/></svg></span> First place
+        <span class="as-prize as-prize--innovation" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5 1.1 1.3 1.1 2.2h5c0-.9.5-1.7 1.1-2.2A6 6 0 0 0 12 3z"/></svg></span> Innovation prize
+        <span class="as-legend-item">(host): organizer team, not eligible for prizes</span>
+      </p>
+      <p class="as-note">The PAI-AV innovation prize went to AXE (<a href="http://axelab.kaist.ac.kr" target="_blank" rel="noopener">KAIST AXE Lab</a>), rank 20 on the leaderboard.</p>
+    </section>
+  </main>
+
+  <footer class="site-footer as-footer">
+    <div class="footer-inner">
+      <p class="footer-tagline">AlpaSim Challenge</p>
+      <p class="footer-tagline"><a href="/imprint/">Imprint</a> &nbsp;·&nbsp; <a href="/privacy/">Privacy Policy</a></p>
+    </div>
+  </footer>
+
+</body>
+</html>
